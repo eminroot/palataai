@@ -1,4 +1,4 @@
-import { BellRing, Building2, Cctv, LayoutGrid, Map as MapIcon, Settings, UsersRound, Video } from "lucide-react";
+import { BellRing, Building2, Cctv, HeartHandshake, LayoutGrid, Map as MapIcon, Settings, UsersRound, Video } from "lucide-react";
 import type { ElementType } from "react";
 import type { StationView } from "@/contexts/StationContext";
 import type { Tx } from "@/i18n";
@@ -26,6 +26,7 @@ export const DESTINATIONS: Destination[] = [
   { to: "/live", label: { en: "Live cameras", az: "Canlı kameralar" }, short: { en: "Live", az: "Canlı" }, icon: Cctv, tour: "nav-live", keywords: "video cctv feeds kamera" },
   { to: "/alerts", label: { en: "Alerts", az: "Xəbərdarlıqlar" }, short: { en: "Alerts", az: "Siqnallar" }, icon: BellRing, tour: "nav-alerts", badge: "open", keywords: "events falls bed exit hadisə yıxılma" },
   { to: "/patients", label: { en: "Patients", az: "Xəstələr" }, icon: UsersRound, tour: "nav-patients", keywords: "beds risk turning çarpayı çevirmə" },
+  { to: "/family", label: { en: "Family view", az: "Ailə üçün" }, short: { en: "Family", az: "Ailə" }, icon: HeartHandshake, keywords: "family relatives watch ailə qohum" },
   { to: "/ward-map", label: { en: "Ward plan", az: "Şöbə planı" }, short: { en: "Plan", az: "Plan" }, icon: MapIcon, tour: "nav-map", keywords: "floor plan rooms map plan palata" },
   { to: "/cameras", label: { en: "Cameras", az: "Kameralar" }, icon: Video, tour: "nav-cameras", adminOnly: true, keywords: "health rtsp nvr offline kamera" },
   { to: "/setup", label: { en: "Hospital setup", az: "Xəstəxana ayarları" }, short: { en: "Setup", az: "Ayarlar" }, icon: Building2, tour: "nav-setup", end: true, adminOnly: true, keywords: "connect wards access ayarlar şöbə" },

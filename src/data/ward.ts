@@ -362,10 +362,10 @@ export const PATIENTS: Patient[] = [
   },
   {
     id: "p02",
-    name: "Kamal H.",
-    age: 79,
-    sex: "M",
-    photo: "/img/patients/p02.jpg",
+    name: "Sevda K.",
+    age: 91,
+    sex: "F",
+    photo: "/img/patients/p08.jpg",
     wardId: "3b",
     roomId: "3b-02",
     bedId: "3b-02-a",
@@ -504,10 +504,10 @@ export const PATIENTS: Patient[] = [
   },
   {
     id: "p08",
-    name: "Sevda K.",
-    age: 91,
-    sex: "F",
-    photo: "/img/patients/p08.jpg",
+    name: "Kamal H.",
+    age: 79,
+    sex: "M",
+    photo: "/img/patients/p02.jpg",
     wardId: "3b",
     roomId: "3b-06",
     bedId: "3b-06-a",
@@ -756,6 +756,7 @@ export const OUTCOMES: Record<DetectionKey, Tx[]> = {
   fall: [
     tx("Found on the floor beside the bed, no injury. Doctor informed.", "Çarpayının yanında yerdə tapıldı, xəsarət yoxdur. Həkimə məlumat verildi."),
     tx("Slid from the chair to the floor, helped up by two, no injury.", "Kreslodan yerə sürüşdü, iki nəfər qaldırdı, xəsarət yoxdur."),
+    tx("Injured in the fall. Doctor called, injury recorded.", "Yıxılma zamanı xəsarət alıb. Həkim çağırıldı, xəsarət qeydə alındı."),
   ],
   "bed-exit": [
     tx("Helped to the toilet and back to bed.", "Tualetə aparıldı və çarpayıya qaytarıldı."),

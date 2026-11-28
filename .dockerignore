@@ -4,3 +4,4 @@ dist
 .gitignore
 .ward-data/
 dist-server/
+nurse-app

@@ -27,6 +27,11 @@ import { both, pick, type Tx } from "@/i18n";
  * Until the computer vision is connected, events come from the sample day and from a
  * simulation that raises a new one every minute or so, the way the cameras will. It can
  * be switched off in Settings, and any screen can raise one on demand ("Simulate").
+ *
+ * Falls are the exception: they go through the ward server (server/alerts.ts), which
+ * rings every nurse phone on the ward. The console listens to the same server, so a fall
+ * raised by the camera model, by `npm run demo:fall` or from another station appears
+ * here, and a nurse answering on her phone shows here as the one who went.
  */
 export type Privacy = "blur" | "clear";
 
@@ -47,7 +52,7 @@ interface WardCtx extends ReturnType<typeof useRoster> {
   resolve: (id: string, outcome: Tx | string) => void;
   markFalse: (id: string, reason?: Tx | string) => void;
   /** Raise a simulated event now. Without arguments, a likely one for a random patient. */
-  simulate: (opts?: { patientId?: string; kind?: DetectionKey }) => WardEvent | null;
+  simulate: (opts?: { patientId?: string; kind?: DetectionKey; background?: boolean }) => WardEvent | null;
   turned: (patientId: string) => void;
   /** What each patient is watched for, as changed in this session. */
   watchOf: (patientId: string) => DetectionKey[];
@@ -107,6 +112,28 @@ const SEED_AUDIT: AuditEntry[] = [
 
 let counter = 0;
 
+/** Kinds the background simulation sends through the ward server to ring the nurses' phones. */
+const PHONE_KINDS: DetectionKey[] = ["fall"];
+
+/** A v4 UUID. `crypto.randomUUID` needs a secure context, and the console is often plain http on the ward network. */
+function uuid() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/** An alert as the ward server sends it, reduced to the console's event. */
+function fromServer(a: WardEvent & Record<string, unknown>): WardEvent {
+  const { id, kind, patientId, roomId, cameraId, at, status, confidence, ackAt, ackBy, resolvedAt, outcome, simulated } = a;
+  return { id, kind, patientId, roomId, cameraId, at, status, confidence, ackAt, ackBy, resolvedAt, outcome, simulated };
+}
+
+function post(url: string, body: unknown) {
+  return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
 /** The kinds a simulated event can be for a patient: their watch list, without rounds. */
 const kindsFor = (p: Patient, overrides: Record<string, DetectionKey[]>): DetectionKey[] =>
   (overrides[p.id] ?? simulatableKinds(p)).filter((k) => k !== "rounding");
@@ -143,6 +170,10 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
   watchRef.current = watch;
   const eventsRef = useRef(events);
   eventsRef.current = events;
+  /** Events the ward server holds; answering one is sent there too. */
+  const remote = useRef(new Set<string>());
+  /** Raised from this station, so the server's echo is not announced a second time. */
+  const raisedHere = useRef(new Set<string>());
 
 
   const log = useCallback((what: Tx) => setAudit((a) => [{ at: Date.now(), who: me, what }, ...a].slice(0, 200)), [me]);
@@ -181,6 +212,7 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
   const acknowledge = useCallback(
     (id: string) => {
       patch(id, (e) => (e.status === "open" ? { ...e, status: "acknowledged", ackAt: Date.now(), ackBy: me } : e));
+      if (remote.current.has(id)) void post(`/api/alerts/${id}/ack`, { by: me }).catch(() => undefined);
     },
     [patch, me],
   );
@@ -190,6 +222,7 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
       const now = Date.now();
       const e = eventsRef.current.find((x) => x.id === id);
       patch(id, (x) => ({ ...x, status: "resolved", ackAt: x.ackAt ?? now, ackBy: x.ackBy ?? me, resolvedAt: now, outcome }));
+      if (remote.current.has(id)) void post(`/api/alerts/${id}/resolve`, { by: me, outcome }).catch(() => undefined);
       if (e?.patientId) {
         setLive((l) => {
           const cur = l[e.patientId!];
@@ -206,6 +239,7 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
     (id: string, reason: Tx | string = both("False alarm", "Yanlış siqnal")) => {
       const now = Date.now();
       patch(id, (x) => ({ ...x, status: "false", ackAt: x.ackAt ?? now, ackBy: x.ackBy ?? me, resolvedAt: now, outcome: reason }));
+      if (remote.current.has(id)) void post(`/api/alerts/${id}/resolve`, { by: me, outcome: reason, falseAlarm: true }).catch(() => undefined);
     },
     [patch, me],
   );
@@ -239,8 +273,38 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
     [log, patientOf],
   );
 
+  /** What the patient is doing once the camera has seen this. */
+  const seen = useCallback((ev: WardEvent) => {
+    const after = STATE_AFTER[ev.kind];
+    if (after && ev.patientId) setLive((l) => (l[ev.patientId!] ? { ...l, [ev.patientId!]: { ...l[ev.patientId!], state: after } } : l));
+  }, []);
+
+  /** The toast a new alert raises on this station. */
+  const announce = useCallback(
+    (ev: WardEvent) => {
+      const d = detectionOf(ev.kind);
+      const p = patientOf(ev.patientId);
+      const room = roomOf(ev.roomId);
+      if (!d) return;
+      toast.custom((id) => (
+        <button className="ward-toast" onClick={() => {
+          toast.dismiss(id);
+          navigate(`/alerts?e=${ev.id}`);
+        }}>
+          <Avatar name={p?.name ?? pick(room?.name)} photo={p?.photo} size={44} dot="red" />
+          <span className="ward-toast__say">
+            <strong>{pick(d.title)} · {pick(room?.name)}</strong>
+            <span>{p ? `${p.name} · ` : ""}{pick(SEVERITY[d.severity].label)}</span>
+            <em>{pick(both("Tap to see the room, camera and care plan", "Palatanı, kameranı və qulluq planını görmək üçün toxunun"))}</em>
+          </span>
+        </button>
+      ), { duration: d.severity === "urgent" ? 12000 : 7000 });
+    },
+    [navigate, patientOf, roomOf],
+  );
+
   const simulate = useCallback(
-    (opts: { patientId?: string; kind?: DetectionKey } = {}) => {
+    (opts: { patientId?: string; kind?: DetectionKey; background?: boolean } = {}) => {
       const open = eventsRef.current.filter((e) => e.status === "open");
       let p: Patient | undefined = opts.patientId ? patientOf(opts.patientId) : undefined;
       if (!p) {
@@ -257,8 +321,10 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
       const kinds = allowed.filter((k) => k !== "fall" || Math.random() < 0.12);
       const kind = opts.kind ?? kinds[Math.floor(Math.random() * kinds.length)] ?? allowed[0];
       const now = Date.now();
+      // A button someone pressed always reaches the phones; the background simulation only for falls.
+      const toPhones = !opts.background || PHONE_KINDS.includes(kind);
       const ev: WardEvent = {
-        id: `sim-${now}-${++counter}`,
+        id: toPhones ? uuid() : `sim-${now}-${++counter}`,
         kind,
         patientId: p.id,
         roomId: p.roomId,
@@ -269,28 +335,64 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
         simulated: true,
       };
       setEvents((xs) => [ev, ...xs]);
-      const after = STATE_AFTER[kind];
-      if (after) setLive((l) => ({ ...l, [p!.id]: { ...l[p!.id], state: after } }));
-
-      const d = detectionOf(kind)!;
-      const room = roomOf(p.roomId);
-      toast.custom((id) => (
-        <button className="ward-toast" onClick={() => {
-          toast.dismiss(id);
-          navigate(`/alerts?e=${ev.id}`);
-        }}>
-          <Avatar name={p.name} photo={p.photo} size={44} dot="red" />
-          <span className="ward-toast__say">
-            <strong>{pick(d.title)} · {pick(room?.name)}</strong>
-            <span>{p.name} · {pick(SEVERITY[d.severity].label)}</span>
-            <em>{pick(both("Tap to see the room, camera and care plan", "Palatanı, kameranı və qulluq planını görmək üçün toxunun"))}</em>
-          </span>
-        </button>
-      ), { duration: d.severity === "urgent" ? 12000 : 7000 });
+      seen(ev);
+      announce(ev);
+      if (toPhones) {
+        remote.current.add(ev.id);
+        raisedHere.current.add(ev.id);
+        post("/api/alerts", { ...ev, source: "station" })
+          .then(async (res) => {
+            if (!res.ok) throw new Error(String(res.status));
+            const a = await res.json();
+            // The server already had this fall open: keep its alert, not a second one.
+            if (a.id !== ev.id) {
+              setEvents((xs) => xs.filter((x) => x.id !== ev.id));
+              upsertRef.current(a, false);
+            }
+          })
+          .catch(() => remote.current.delete(ev.id));
+      }
       return ev;
     },
-    [wardId, navigate, patients, patientOf, roomOf],
+    [wardId, patients, patientOf, announce, seen],
   );
+
+  /** An alert from the ward server, new or changed. Fresh ones raised elsewhere are announced. */
+  const upsert = useCallback(
+    (a: WardEvent & Record<string, unknown>, fresh: boolean) => {
+      const ev = fromServer(a);
+      const known = remote.current.has(ev.id) || eventsRef.current.some((x) => x.id === ev.id);
+      remote.current.add(ev.id);
+      setEvents((xs) => (xs.some((x) => x.id === ev.id) ? xs.map((x) => (x.id === ev.id ? { ...x, ...ev } : x)) : [ev, ...xs].sort((x, y) => y.at - x.at)));
+      if (!known && fresh && ev.status === "open" && !raisedHere.current.has(ev.id)) {
+        seen(ev);
+        announce(ev);
+      }
+    },
+    [announce, seen],
+  );
+  const upsertRef = useRef(upsert);
+  upsertRef.current = upsert;
+
+  // Listen to the ward server while someone is in the console. The stream starts with what is
+  // still waiting and reconnects by itself; only alerts raised after it opened are announced.
+  useEffect(() => {
+    if (!inConsole || typeof EventSource === "undefined") return;
+    let openedAt = Infinity;
+    const stream = new EventSource("/api/alerts/stream?app=web");
+    stream.addEventListener("hello", (m) => {
+      openedAt = Math.min(openedAt, JSON.parse((m as MessageEvent).data).now);
+    });
+    stream.addEventListener("alert", (m) => {
+      const a = JSON.parse((m as MessageEvent).data);
+      upsertRef.current(a, a.at >= openedAt);
+    });
+    fetch("/api/alerts", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.alerts?.forEach((a: WardEvent & Record<string, unknown>) => upsertRef.current(a, false)))
+      .catch(() => undefined);
+    return () => stream.close();
+  }, [inConsole]);
 
   // The simulation: a new event every 50 to 100 seconds while someone is in the console,
   // never more than three waiting at once.
@@ -302,7 +404,7 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
     const plan = () => {
       t = window.setTimeout(() => {
         const open = eventsRef.current.filter((e) => e.status === "open").length;
-        if (open < 3 && document.visibilityState === "visible") simulateRef.current();
+        if (open < 3 && document.visibilityState === "visible") simulateRef.current({ background: true });
         plan();
       }, 50_000 + Math.random() * 50_000);
     };

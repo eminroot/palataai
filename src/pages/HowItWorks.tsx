@@ -180,7 +180,7 @@ function AlertVisual() {
           </span>
           <div style={{ minWidth: 0 }}>
             <div className="lp-panel__k">{t("Bed exit · Room 2", "Qalxma · Palata 2")}</div>
-            <div className="lp-panel__d">{t("Kamal H., 79 · sent in 1.2 s", "Kamal H., 79 · 1.2 san-də göndərildi")}</div>
+            <div className="lp-panel__d">{t("Sevda K., 91 · sent in 1.2 s", "Sevda K., 91 · 1.2 san-də göndərildi")}</div>
           </div>
           <span className="lp-tag lp-tag--stop" style={{ marginLeft: "auto" }}>
             {t("High", "Yüksək")}

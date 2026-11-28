@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { placement, validateAdmission, type Admission } from "../src/data/admissions";
+import { placement, validateAdmission, type Admission, type AdmissionRecord } from "../src/data/admissions";
 
 let db: DatabaseSync;
 function database() {
@@ -16,6 +16,12 @@ function database() {
   return db;
 }
 
+/** Every admission saved on this server, oldest first. */
+export function admissionRecords(): AdmissionRecord[] {
+  const rows = database().prepare("SELECT record FROM admissions ORDER BY rowid").all() as { record: string }[];
+  return rows.map((r) => JSON.parse(String(r.record)));
+}
+
 export async function admissions(req: IncomingMessage, res: ServerResponse, next: () => void) {
   if (req.url?.split("?")[0] !== "/api/admissions") return next();
   const send = (code: number, value: unknown) => {
@@ -23,10 +29,7 @@ export async function admissions(req: IncomingMessage, res: ServerResponse, next
     res.end(JSON.stringify(value));
   };
   try {
-    if (req.method === "GET") {
-      const rows = database().prepare("SELECT record FROM admissions ORDER BY rowid").all() as { record: string }[];
-      return send(200, rows.map((r) => JSON.parse(String(r.record))));
-    }
+    if (req.method === "GET") return send(200, admissionRecords());
     if (req.method !== "POST") return send(405, { error: "method" });
     if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) return send(403, { error: "origin" });
     if (req.headers["content-type"]?.split(";")[0] !== "application/json") return send(415, { error: "type" });

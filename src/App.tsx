@@ -28,6 +28,7 @@ import Patients from "./pages/Patients";
 import AdmissionPage from "./pages/Admission";
 import PatientPage from "./pages/Patient";
 import WardPlan from "./pages/WardPlan";
+import Family from "./pages/Family";
 import Cameras from "./pages/Cameras";
 import Setup from "./pages/Setup";
 import Settings from "./pages/Settings";
@@ -81,6 +82,7 @@ const App = () => (
                 <Route path="/patients/new" element={<AdmissionPage />} />
                 <Route path="/patients/:patientId" element={<PatientPage />} />
                 <Route path="/ward-map" element={<WardPlan />} />
+                <Route path="/family" element={<Family />} />
                 <Route
                   path="/cameras"
                   element={

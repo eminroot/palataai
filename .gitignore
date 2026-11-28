@@ -31,3 +31,8 @@ dist-ssr
 .vercel
 .ward-data/
 dist-server/
+
+# Local media: raw source clips and rendered promo (the video is on Google Drive)
+WhatsApp Video *.mp4
+promo/
+nurse-app/.claude/
