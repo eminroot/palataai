@@ -1,6 +1,6 @@
 import { workbook, type Cell } from "@/lib/export/xlsx";
 import { detectionOf, SEVERITY } from "@/data/detections";
-import { patientOf, roomOf, wardOf, type WardEvent } from "@/data/ward";
+import { PATIENTS, roomOf, wardOf, type WardEvent } from "@/data/ward";
 import { BRAND } from "@/lib/brand";
 import { pick } from "@/i18n";
 
@@ -21,10 +21,10 @@ const time = (t: number) => {
 };
 const STATUS: Record<WardEvent["status"], string> = { open: "Waiting", acknowledged: "On the way", resolved: "Resolved", false: "False alarm" };
 
-function row(e: WardEvent) {
+function row(e: WardEvent, patients: typeof PATIENTS) {
   const d = detectionOf(e.kind);
   const room = roomOf(e.roomId);
-  const p = patientOf(e.patientId);
+  const p = patients.find((patient) => patient.id === e.patientId);
   return {
     date: day(e.at),
     time: time(e.at),
@@ -41,8 +41,8 @@ function row(e: WardEvent) {
   };
 }
 
-export function alertsWorkbook(events: WardEvent[], title: string): Blob {
-  const rows = events.map(row);
+export function alertsWorkbook(events: WardEvent[], title: string, patients = PATIENTS): Blob {
+  const rows = events.map((e) => row(e, patients));
   const answered = rows.filter((r) => r.response != null);
   const median = (() => {
     const xs = answered.map((r) => r.response as number).sort((a, b) => a - b);
@@ -92,13 +92,13 @@ export function alertsWorkbook(events: WardEvent[], title: string): Blob {
   );
 }
 
-export function alertsCsv(events: WardEvent[]): Blob {
+export function alertsCsv(events: WardEvent[], patients = PATIENTS): Blob {
   const head = ["date", "time", "ward", "room", "patient", "what", "priority", "status", "seconds_to_answer", "answered_by", "outcome", "model_pct"];
   const esc = (v: unknown) => {
     const s = v == null ? "" : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const lines = events.map(row).map((r) => [r.date, r.time, r.ward, r.room, r.patient, r.kind, r.priority, r.status, r.response, r.by, r.outcome, r.confidence].map(esc).join(","));
+  const lines = events.map((e) => row(e, patients)).map((r) => [r.date, r.time, r.ward, r.room, r.patient, r.kind, r.priority, r.status, r.response, r.by, r.outcome, r.confidence].map(esc).join(","));
   return new Blob(["﻿" + [head.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
 }
 

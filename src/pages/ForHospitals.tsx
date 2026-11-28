@@ -77,7 +77,7 @@ export default function ForHospitals() {
         )}
       >
         <Btn href="#pilot" label={t("Ask for a pilot", "Pilot üçün müraciət")} size="lg" />
-        <Btn to="/login" label={t("Try the demo", "Demonu sınayın")} variant="quiet" size="lg" />
+        <Btn to="/dashboard" label={t("Try the demo", "Demonu sınayın")} variant="quiet" size="lg" />
       </LpHero>
 
       <HospitalSection heading={false} />

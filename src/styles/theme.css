@@ -837,6 +837,124 @@ button.cf.cf--clear:hover .cf__img {
   border-color: rgba(22, 103, 232, 0.15);
 }
 
+/* The three promises under the hero buttons: an outline icon and a few words each, on one
+   frosted strip, the way a hospital's own site would put them. */
+.ph-promise {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin: 8px 0 0;
+  padding: 12px 18px;
+  list-style: none;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(22, 103, 232, 0.1);
+  box-shadow: 0 10px 30px -18px rgba(15, 31, 61, 0.25);
+  backdrop-filter: blur(10px);
+}
+.ph-promise li {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ph-navy);
+  white-space: nowrap;
+}
+.ph-promise svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--ph-blue);
+}
+
+/* The closing photo: a picture and two lines, no cards. */
+.ph-rest {
+  padding-top: 40px;
+}
+.ph-rest__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(36px, 6vw, 88px);
+  align-items: center;
+}
+.ph-rest__photo {
+  position: relative;
+}
+.ph-rest__photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 4;
+  object-fit: cover;
+  border-radius: 28px;
+  box-shadow: 0 30px 60px -34px rgba(15, 31, 61, 0.5);
+}
+.ph-rest__photo::before {
+  content: '';
+  position: absolute;
+  inset: 22px -22px -22px 22px;
+  z-index: -1;
+  border-radius: 28px;
+  background: var(--ph-grad);
+  opacity: 0.9;
+}
+.ph-rest__say {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+}
+.ph-rest__lead {
+  max-width: 44ch;
+  font-size: 18px;
+  line-height: 1.6;
+  color: rgba(15, 31, 61, 0.7);
+}
+.ph-rest__acts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin-top: 6px;
+}
+.ph-textlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ph-blue);
+  text-decoration: none;
+}
+.ph-textlink svg {
+  width: 17px;
+  height: 17px;
+  transition: transform 0.2s var(--ease, ease);
+}
+.ph-textlink:hover svg {
+  transform: translateX(3px);
+}
+@media (max-width: 1100px) {
+  .ph-rest__grid {
+    grid-template-columns: 1fr;
+  }
+  .ph-rest__photo {
+    max-width: 640px;
+  }
+}
+@media (max-width: 640px) {
+  .ph-promise {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .ph-rest__photo::before {
+    inset: 14px -10px -14px 14px;
+  }
+}
+
 /* ---------- responsive ---------- */
 
 @media (max-width: 1100px) {

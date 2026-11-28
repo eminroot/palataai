@@ -126,7 +126,7 @@ export default function DetectionPage() {
                   {tx(c.label)}
                 </Link>
               ))}
-              <Btn to="/login" label={t("Try the demo", "Demonu sınayın")} size="sm" />
+              <Btn to="/dashboard" label={t("Try the demo", "Demonu sınayın")} size="sm" />
             </div>
           </div>
         </div>

@@ -12,17 +12,23 @@ COPY . .
 RUN npm run build
 
 # Stage 2: Serve the built static assets with Nginx
-FROM nginx:alpine
+FROM node:22-alpine
+RUN apk add --no-cache nginx
+WORKDIR /app
+ENV PALATA_DATA_DIR=/var/lib/palata
+VOLUME /var/lib/palata
+COPY --from=build /app/dist-server /app/dist-server
+COPY --from=build /app/package.json /app/package.json
 
 # Remove default nginx config
-RUN rm /etc/nginx/conf.d/default.conf
+
 
 # Copy custom nginx configuration
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx.conf /etc/nginx/http.d/default.conf
 
 # Copy built assets from builder stage
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 80
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["sh", "-c", "node dist-server/start.js & exec nginx -g 'daemon off;'"]

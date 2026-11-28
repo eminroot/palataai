@@ -398,7 +398,7 @@ export default function HowItWorks() {
           title={t("From a camera on the ceiling to a nurse at the bedside.", "Tavandakı kameradan çarpayı başındakı tibb bacısına.")}
           wide
         >
-          <Btn to="/login" label={t("Try the demo ward", "Demo şöbəni sınayın")} variant="lime" size="lg" />
+          <Btn to="/dashboard" label={t("Try the demo ward", "Demo şöbəni sınayın")} variant="lime" size="lg" />
           <Btn href="#connect" label={t("Follow the steps", "Addımlara baxın")} variant="quiet" size="lg" />
         </LpHero>
 
@@ -452,7 +452,7 @@ export default function HowItWorks() {
                 <p>{t(`Raise an alert on ${BRAND} and answer it.`, `${BRAND}-da xəbərdarlıq yaradın və cavablandırın.`)}</p>
               </div>
               <div className="ph-band__acts">
-                <Btn to="/login" label={t("Try the demo", "Demonu sınayın")} variant="lime" size="lg" />
+                <Btn to="/dashboard" label={t("Try the demo", "Demonu sınayın")} variant="lime" size="lg" />
               </div>
             </Rv>
           </div>

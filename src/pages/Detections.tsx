@@ -73,7 +73,7 @@ export default function Detections() {
               <p>{t("Sign in to the demo ward as a nurse, raise an alert and answer it.", "Demo şöbəyə tibb bacısı kimi daxil olun, xəbərdarlıq yaradın və cavablandırın.")}</p>
             </div>
             <div className="ph-band__acts">
-              <Btn to="/login" label={t("Try the demo", "Demonu sınayın")} variant="lime" size="lg" />
+              <Btn to="/dashboard" label={t("Try the demo", "Demonu sınayın")} variant="lime" size="lg" />
             </div>
           </Rv>
         </div>

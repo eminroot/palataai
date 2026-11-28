@@ -1,3 +1,6 @@
+import { WARDS, ROOMS, BEDS } from "./inventory";
+export { WARDS, ROOMS, BEDS };
+import type { CarePlan } from "./admissions";
 import { DETECTIONS, detectionOf, type DetectionKey, type Severity } from "./detections";
 import type { Tx } from "@/i18n";
 
@@ -14,10 +17,10 @@ import type { Tx } from "@/i18n";
 /** x, y, width, height as percentages of the camera frame. */
 export type Box = [number, number, number, number];
 
-export type Risk = "high" | "medium" | "low";
+export type Risk = "unassessed" | "high" | "medium" | "low";
 
 /** What the camera last saw the patient doing. */
-export type PatientState = "asleep" | "in-bed" | "sitting" | "out-of-bed" | "away" | "with-staff";
+export type PatientState = "unobserved" | "asleep" | "in-bed" | "sitting" | "out-of-bed" | "away" | "with-staff";
 
 export interface Ward {
   id: string;
@@ -55,7 +58,12 @@ export interface Camera {
   name: Tx;
   wardId: string;
   roomId: string;
+  /** A still from the room, for thumbnails and while the clip loads. */
   feed: string;
+  /** A short looping clip that stands in for the live stream. */
+  video?: string;
+  /** The clip already carries the model's own overlay, so the console draws no boxes on it. */
+  annotated?: boolean;
   status: CameraStatus;
   fps: number;
   resolution: string;
@@ -74,7 +82,11 @@ export interface Patient {
   id: string;
   name: string;
   age: number;
-  sex: "F" | "M";
+  sex?: "F" | "M";
+  /** A portrait, when the ward has one on file. */
+  photo?: string;
+  care?: CarePlan;
+  admittedAt?: number;
   wardId: string;
   roomId: string;
   bedId: string;
@@ -82,9 +94,9 @@ export interface Patient {
   reason: Tx;
   risk: Risk;
   /** Morse fall scale, 0-125. 45 and over is high risk. */
-  morse: number;
+  morse?: number;
   /** Braden scale, 6-23. 12 and under is high risk of pressure injury. */
-  braden: number;
+  braden?: number;
   mobility: Tx;
   watch: DetectionKey[];
   /** Minutes between turns, for patients who are turned. */
@@ -133,66 +145,6 @@ export const HOSPITAL = {
   nvr: tx("Existing NVR · 64 channels, RTSP", "Mövcud NVR · 64 kanal, RTSP"),
 };
 
-export const WARDS: Ward[] = [
-  {
-    id: "3b",
-    name: tx("Ward 3B", "3B şöbəsi"),
-    specialty: tx("Geriatrics", "Geriatriya"),
-    floor: 3,
-    charge: "Leyla İ.",
-    nurses: ["Leyla İ.", "Nərmin Q.", "Samir Ə.", "Aynur H."],
-  },
-  {
-    id: "2a",
-    name: tx("Ward 2A", "2A şöbəsi"),
-    specialty: tx("Orthopaedics", "Ortopediya"),
-    floor: 2,
-    charge: "Elvin M.",
-    nurses: ["Elvin M.", "Günel R."],
-  },
-];
-
-const room = (n: string) => tx(`Room ${n}`, `Palata ${n}`);
-const bed = (n: string) => tx(`Bed ${n}`, `Çarpayı ${n}`);
-
-/* ---------- rooms: Ward 3B's plan is 1000 x 560, Ward 2A's 1000 x 300 ---------- */
-
-export const ROOMS: Room[] = [
-  { id: "3b-01", wardId: "3b", name: room("1"), short: "1", kind: "single", cameraId: "cam-3b-01", plan: { x: 160, y: 40, w: 180, h: 190 } },
-  { id: "3b-02", wardId: "3b", name: room("2"), short: "2", kind: "single", cameraId: "cam-3b-02", plan: { x: 350, y: 40, w: 180, h: 190 } },
-  { id: "3b-03", wardId: "3b", name: room("3"), short: "3", kind: "double", cameraId: "cam-3b-03", plan: { x: 540, y: 40, w: 200, h: 190 } },
-  { id: "3b-04", wardId: "3b", name: room("4"), short: "4", kind: "single", cameraId: "cam-3b-04", plan: { x: 750, y: 40, w: 190, h: 190 } },
-  { id: "3b-05", wardId: "3b", name: tx("Bay 5", "Palata 5"), short: "5", kind: "bay", cameraId: "cam-3b-05", plan: { x: 160, y: 330, w: 260, h: 190 } },
-  { id: "3b-06", wardId: "3b", name: room("6"), short: "6", kind: "single", cameraId: "cam-3b-06", plan: { x: 430, y: 330, w: 160, h: 190 } },
-  { id: "3b-07", wardId: "3b", name: room("7"), short: "7", kind: "single", cameraId: "cam-3b-07", plan: { x: 600, y: 330, w: 160, h: 190 } },
-  { id: "3b-08", wardId: "3b", name: room("8"), short: "8", kind: "single", cameraId: "cam-3b-08", plan: { x: 770, y: 330, w: 170, h: 190 } },
-  { id: "3b-ce", wardId: "3b", name: tx("Corridor east", "Şərq dəhlizi"), short: "CE", kind: "corridor", cameraId: "cam-3b-ce", plan: { x: 560, y: 240, w: 380, h: 80 } },
-  { id: "3b-cw", wardId: "3b", name: tx("Corridor west and exit", "Qərb dəhlizi və çıxış"), short: "CW", kind: "corridor", cameraId: "cam-3b-cw", plan: { x: 60, y: 240, w: 490, h: 80 } },
-
-  { id: "2a-01", wardId: "2a", name: tx("Bay A", "Palata A"), short: "A", kind: "bay", cameraId: "cam-2a-01", plan: { x: 160, y: 30, w: 360, h: 170 } },
-  { id: "2a-02", wardId: "2a", name: room("2"), short: "2", kind: "single", cameraId: "cam-2a-02", plan: { x: 530, y: 30, w: 200, h: 170 } },
-  { id: "2a-c", wardId: "2a", name: tx("Corridor", "Dəhliz"), short: "C", kind: "corridor", cameraId: "cam-2a-c", plan: { x: 60, y: 210, w: 880, h: 70 } },
-];
-
-export const BEDS: Bed[] = [
-  { id: "3b-01-a", roomId: "3b-01", label: bed("1"), zone: [14, 46, 46, 34], patientId: "p01" },
-  { id: "3b-02-a", roomId: "3b-02", label: bed("2"), zone: [40, 62, 34, 37], patientId: "p02" },
-  { id: "3b-03-a", roomId: "3b-03", label: bed("3A"), zone: [16, 58, 44, 40], patientId: "p03" },
-  { id: "3b-03-b", roomId: "3b-03", label: bed("3B"), zone: [64, 72, 35, 27], patientId: "p04" },
-  { id: "3b-04-a", roomId: "3b-04", label: bed("4"), zone: [14, 32, 70, 66], patientId: "p05" },
-  { id: "3b-05-a", roomId: "3b-05", label: bed("5A"), zone: [11, 49, 19, 21], patientId: "p06" },
-  { id: "3b-05-b", roomId: "3b-05", label: bed("5B"), zone: [31, 47, 19, 23], patientId: "p07" },
-  { id: "3b-05-c", roomId: "3b-05", label: bed("5C"), zone: [52, 47, 20, 21], patientId: "p08" },
-  { id: "3b-06-a", roomId: "3b-06", label: bed("6"), zone: [18, 46, 74, 46], patientId: null },
-  { id: "3b-07-a", roomId: "3b-07", label: bed("7"), zone: [58, 66, 38, 26], patientId: "p09" },
-  { id: "3b-08-a", roomId: "3b-08", label: bed("8"), zone: [0, 18, 60, 44], patientId: "p10" },
-
-  { id: "2a-01-a", roomId: "2a-01", label: bed("A1"), zone: [14, 58, 44, 34], patientId: "p11" },
-  { id: "2a-01-b", roomId: "2a-01", label: bed("A2"), zone: [57, 56, 22, 22], patientId: "p12" },
-  { id: "2a-01-c", roomId: "2a-01", label: bed("A3"), zone: [72, 55, 21, 15], patientId: "p13" },
-  { id: "2a-02-a", roomId: "2a-02", label: bed("2"), zone: [20, 42, 54, 52], patientId: "p14" },
-];
-
 const DOME = tx("Ceiling dome", "Tavan kamerası");
 const WALL = tx("Wall dome", "Divar kamerası");
 const CORRIDOR = tx("Corridor dome", "Dəhliz kamerası");
@@ -207,80 +159,172 @@ const cam = (c: Omit<Camera, "fps" | "resolution" | "installed"> & Partial<Pick<
 });
 
 export const CAMERAS: Camera[] = [
-  cam({ id: "cam-3b-01", name: tx("3B · Room 1", "3B · Palata 1"), wardId: "3b", roomId: "3b-01", feed: "/img/feeds/room-single.jpg", status: "online", mount: DOME, ip: "10.31.3.11" }),
+  cam({
+    id: "cam-3b-01",
+    name: tx("3B · Room 1", "3B · Palata 1"),
+    wardId: "3b",
+    roomId: "3b-01",
+    feed: "/img/feeds/3b-01.jpg",
+    video: "/video/3b-01.mp4",
+    annotated: true,
+    status: "online",
+    mount: DOME,
+    ip: "10.31.3.11",
+  }),
   cam({
     id: "cam-3b-02",
     name: tx("3B · Room 2", "3B · Palata 2"),
     wardId: "3b",
     roomId: "3b-02",
-    feed: "/img/feeds/room-recliner.jpg",
+    feed: "/img/feeds/3b-02.jpg",
+    video: "/video/3b-02.mp4",
+    annotated: true,
     status: "online",
     mount: DOME,
     ip: "10.31.3.12",
-    zones: [{ box: [5, 54, 25, 40], label: tx("Chair", "Kreslo") }],
   }),
-  cam({ id: "cam-3b-03", name: tx("3B · Room 3", "3B · Palata 3"), wardId: "3b", roomId: "3b-03", feed: "/img/feeds/room-beige.jpg", status: "online", mount: WALL, ip: "10.31.3.13" }),
+  cam({
+    id: "cam-3b-03",
+    name: tx("3B · Room 3", "3B · Palata 3"),
+    wardId: "3b",
+    roomId: "3b-03",
+    feed: "/img/feeds/3b-03.jpg",
+    video: "/video/3b-03.mp4",
+    annotated: true,
+    status: "online",
+    mount: WALL,
+    ip: "10.31.3.13",
+  }),
   cam({
     id: "cam-3b-04",
     name: tx("3B · Room 4", "3B · Palata 4"),
     wardId: "3b",
     roomId: "3b-04",
-    feed: "/img/feeds/room-night.jpg",
+    feed: "/img/feeds/3b-04.jpg",
+    video: "/video/3b-04.mp4",
+    annotated: true,
     status: "online",
     mount: tx("Ceiling dome, infrared", "Tavan kamerası, infraqırmızı"),
     ip: "10.31.3.14",
-    people: [{ box: [30, 34, 42, 54], label: tx("Patient · lying on back", "Xəstə · arxası üstə") }],
   }),
-  cam({ id: "cam-3b-05", name: tx("3B · Bay 5", "3B · Palata 5"), wardId: "3b", roomId: "3b-05", feed: "/img/feeds/bay-three.jpg", status: "online", mount: WIDE, ip: "10.31.3.15", resolution: "2560 × 1440" }),
+  cam({
+    id: "cam-3b-05",
+    name: tx("3B · Bay 5", "3B · Palata 5"),
+    wardId: "3b",
+    roomId: "3b-05",
+    feed: "/img/feeds/3b-05.jpg",
+    video: "/video/3b-05.mp4",
+    annotated: true,
+    status: "online",
+    mount: WIDE,
+    ip: "10.31.3.15",
+    resolution: "2560 × 1440",
+  }),
   cam({
     id: "cam-3b-06",
     name: tx("3B · Room 6", "3B · Palata 6"),
     wardId: "3b",
     roomId: "3b-06",
-    feed: "/img/feeds/room-green.jpg",
+    feed: "/img/feeds/3b-06.jpg",
+    video: "/video/3b-06.mp4",
+    annotated: true,
     status: "online",
     mount: DOME,
     ip: "10.31.3.16",
-    zones: [{ box: [14, 10, 14, 46], label: DOOR }],
   }),
-  cam({ id: "cam-3b-07", name: tx("3B · Room 7", "3B · Palata 7"), wardId: "3b", roomId: "3b-07", feed: "/img/feeds/room-wood.jpg", status: "lagging", fps: 4, mount: DOME, ip: "10.31.3.17", installed: 2014, lastFrameSec: 3 }),
+  cam({
+    id: "cam-3b-07",
+    name: tx("3B · Room 7", "3B · Palata 7"),
+    wardId: "3b",
+    roomId: "3b-07",
+    feed: "/img/feeds/3b-07.jpg",
+    video: "/video/3b-07.mp4",
+    status: "lagging",
+    fps: 4,
+    mount: DOME,
+    ip: "10.31.3.17",
+    installed: 2014,
+    lastFrameSec: 3,
+    people: [{ box: [60, 2, 30, 96], label: tx("Staff", "İşçi"), staff: true }],
+  }),
   cam({
     id: "cam-3b-08",
     name: tx("3B · Room 8", "3B · Palata 8"),
     wardId: "3b",
     roomId: "3b-08",
-    feed: "/img/feeds/room-wheelchair.jpg",
+    feed: "/img/feeds/3b-08.jpg",
+    video: "/video/3b-08.mp4",
     status: "online",
-    mount: WALL,
+    mount: tx("Ceiling dome, overhead", "Tavan kamerası, yuxarıdan"),
     ip: "10.31.3.18",
-    people: [{ box: [52, 22, 29, 74], label: tx("Patient · in wheelchair", "Xəstə · əlil arabasında") }],
-    zones: [{ box: [86, 6, 13, 70], label: DOOR }],
+    people: [{ box: [30, 2, 50, 96], label: tx("Patient · sitting on the bed", "Xəstə · çarpayıda oturub") }],
   }),
   cam({
     id: "cam-3b-ce",
     name: tx("3B · Corridor east", "3B · Şərq dəhlizi"),
     wardId: "3b",
     roomId: "3b-ce",
-    feed: "/img/feeds/corridor-nurse.jpg",
+    feed: "/img/feeds/3b-ce.jpg",
+    video: "/video/3b-ce.mp4",
     status: "online",
     mount: CORRIDOR,
     ip: "10.31.3.21",
-    people: [{ box: [40, 25, 11, 38], label: tx("Staff", "İşçi"), staff: true }],
+    people: [{ box: [58, 6, 26, 92], label: tx("Staff", "İşçi"), staff: true }],
   }),
   cam({
     id: "cam-3b-cw",
     name: tx("3B · Corridor west", "3B · Qərb dəhlizi"),
     wardId: "3b",
     roomId: "3b-cw",
-    feed: "/img/feeds/corridor-benches.jpg",
+    feed: "/img/feeds/3b-cw.jpg",
+    video: "/video/3b-cw.mp4",
     status: "online",
     mount: CORRIDOR,
     ip: "10.31.3.22",
-    zones: [{ box: [45, 34, 11, 20], label: tx("Ward exit", "Şöbə çıxışı") }],
+    people: [{ box: [40, 22, 22, 76], label: tx("Staff with a patient", "İşçi xəstə ilə"), staff: true }],
+    zones: [{ box: [74, 8, 16, 62], label: tx("Ward exit", "Şöbə çıxışı") }],
   }),
-  cam({ id: "cam-2a-01", name: tx("2A · Bay A", "2A · Palata A"), wardId: "2a", roomId: "2a-01", feed: "/img/feeds/bay-curtains.jpg", status: "online", mount: WIDE, ip: "10.21.2.11", resolution: "2560 × 1440", installed: 2021 }),
-  cam({ id: "cam-2a-02", name: tx("2A · Room 2", "2A · Palata 2"), wardId: "2a", roomId: "2a-02", feed: "/img/feeds/room-blue.jpg", status: "online", mount: DOME, ip: "10.21.2.12", installed: 2021 }),
-  cam({ id: "cam-2a-c", name: tx("2A · Corridor", "2A · Dəhliz"), wardId: "2a", roomId: "2a-c", feed: "/img/feeds/corridor-beds.jpg", status: "offline", fps: 0, mount: CORRIDOR, ip: "10.21.2.21", installed: 2016, lastFrameSec: 18 * 60 }),
+  cam({
+    id: "cam-2a-01",
+    name: tx("2A · Bay A", "2A · Palata A"),
+    wardId: "2a",
+    roomId: "2a-01",
+    feed: "/img/feeds/2a-01.jpg",
+    video: "/video/2a-01.mp4",
+    status: "online",
+    mount: WIDE,
+    ip: "10.21.2.11",
+    resolution: "2560 × 1440",
+    installed: 2021,
+    people: [{ box: [58, 14, 18, 84], label: tx("Staff", "İşçi"), staff: true }],
+  }),
+  cam({
+    id: "cam-2a-02",
+    name: tx("2A · Room 2", "2A · Palata 2"),
+    wardId: "2a",
+    roomId: "2a-02",
+    feed: "/img/feeds/2a-02.jpg",
+    video: "/video/2a-02.mp4",
+    status: "online",
+    mount: DOME,
+    ip: "10.21.2.12",
+    installed: 2021,
+    people: [{ box: [74, 0, 26, 100], label: tx("Staff", "İşçi"), staff: true }],
+  }),
+  cam({
+    id: "cam-2a-c",
+    name: tx("2A · Corridor", "2A · Dəhliz"),
+    wardId: "2a",
+    roomId: "2a-c",
+    feed: "/img/feeds/2a-c.jpg",
+    video: "/video/2a-c.mp4",
+    status: "offline",
+    fps: 0,
+    mount: CORRIDOR,
+    ip: "10.21.2.21",
+    installed: 2016,
+    lastFrameSec: 18 * 60,
+  }),
 ];
 
 const IV = (en: string, az: string) => tx(`IV, ${en}`, `Sistem, ${az}`);
@@ -296,6 +340,7 @@ export const PATIENTS: Patient[] = [
     name: "Rəna M.",
     age: 84,
     sex: "F",
+    photo: "/img/patients/p01.jpg",
     wardId: "3b",
     roomId: "3b-01",
     bedId: "3b-01-a",
@@ -320,6 +365,7 @@ export const PATIENTS: Patient[] = [
     name: "Kamal H.",
     age: 79,
     sex: "M",
+    photo: "/img/patients/p02.jpg",
     wardId: "3b",
     roomId: "3b-02",
     bedId: "3b-02-a",
@@ -344,6 +390,7 @@ export const PATIENTS: Patient[] = [
     name: "Səadət Q.",
     age: 88,
     sex: "F",
+    photo: "/img/patients/p03.jpg",
     wardId: "3b",
     roomId: "3b-03",
     bedId: "3b-03-a",
@@ -365,6 +412,7 @@ export const PATIENTS: Patient[] = [
     name: "Nazim Ə.",
     age: 72,
     sex: "M",
+    photo: "/img/patients/p04.jpg",
     wardId: "3b",
     roomId: "3b-03",
     bedId: "3b-03-b",
@@ -391,6 +439,7 @@ export const PATIENTS: Patient[] = [
     name: "Tofiq R.",
     age: 81,
     sex: "M",
+    photo: "/img/patients/p05.jpg",
     wardId: "3b",
     roomId: "3b-04",
     bedId: "3b-04-a",
@@ -414,6 +463,7 @@ export const PATIENTS: Patient[] = [
     name: "Zərifə A.",
     age: 77,
     sex: "F",
+    photo: "/img/patients/p06.jpg",
     wardId: "3b",
     roomId: "3b-05",
     bedId: "3b-05-a",
@@ -435,6 +485,7 @@ export const PATIENTS: Patient[] = [
     name: "Ramiz B.",
     age: 69,
     sex: "M",
+    photo: "/img/patients/p07.jpg",
     wardId: "3b",
     roomId: "3b-05",
     bedId: "3b-05-b",
@@ -456,9 +507,10 @@ export const PATIENTS: Patient[] = [
     name: "Sevda K.",
     age: 91,
     sex: "F",
+    photo: "/img/patients/p08.jpg",
     wardId: "3b",
-    roomId: "3b-05",
-    bedId: "3b-05-c",
+    roomId: "3b-06",
+    bedId: "3b-06-a",
     admittedDaysAgo: 5,
     reason: tx("Fall at home, bruised hip", "Evdə yıxılıb, bud nahiyəsində əzik"),
     risk: "high",
@@ -477,6 +529,7 @@ export const PATIENTS: Patient[] = [
     name: "Gülnarə S.",
     age: 76,
     sex: "F",
+    photo: "/img/patients/p09.jpg",
     wardId: "3b",
     roomId: "3b-07",
     bedId: "3b-07-a",
@@ -498,6 +551,7 @@ export const PATIENTS: Patient[] = [
     name: "Əli N.",
     age: 90,
     sex: "M",
+    photo: "/img/patients/p10.jpg",
     wardId: "3b",
     roomId: "3b-08",
     bedId: "3b-08-a",
@@ -522,6 +576,7 @@ export const PATIENTS: Patient[] = [
     name: "Firuzə T.",
     age: 66,
     sex: "F",
+    photo: "/img/patients/p11.jpg",
     wardId: "2a",
     roomId: "2a-01",
     bedId: "2a-01-a",
@@ -543,6 +598,7 @@ export const PATIENTS: Patient[] = [
     name: "Elşən V.",
     age: 58,
     sex: "M",
+    photo: "/img/patients/p12.jpg",
     wardId: "2a",
     roomId: "2a-01",
     bedId: "2a-01-b",
@@ -564,6 +620,7 @@ export const PATIENTS: Patient[] = [
     name: "Mehriban C.",
     age: 82,
     sex: "F",
+    photo: "/img/patients/p13.jpg",
     wardId: "2a",
     roomId: "2a-01",
     bedId: "2a-01-c",
@@ -587,6 +644,7 @@ export const PATIENTS: Patient[] = [
     name: "Vaqif D.",
     age: 74,
     sex: "M",
+    photo: "/img/patients/p14.jpg",
     wardId: "2a",
     roomId: "2a-02",
     bedId: "2a-02-a",
@@ -606,6 +664,39 @@ export const PATIENTS: Patient[] = [
     notes: [tx("Flat for 24 hours after surgery.", "Əməliyyatdan sonra 24 saat düz uzanmalıdır.")],
   },
 ];
+/* ---------- each sample patient's care plan, as a nurse would have entered it at admission ---------- */
+
+const NKA = tx("No known allergies", "Məlum allergiya yoxdur");
+const care = (c: Partial<CarePlan> & Pick<CarePlan, "ability" | "walking">): CarePlan => ({
+  surgery: "no",
+  procedure: "",
+  head: "allowed",
+  headNotes: "",
+  medication: "taking",
+  drugs: "",
+  allergies: NKA,
+  cognition: "alert",
+  ...c,
+});
+
+const SAMPLE_CARE: Record<string, CarePlan> = {
+  p01: care({ surgery: "yes", procedure: tx("Left hip hemiarthroplasty", "Sol bud oynağının hemiartroplastikası"), ability: "assisted", walking: "assisted", drugs: tx("Enoxaparin 40 mg, paracetamol, morphine if needed", "Enoksaparin 40 mq, parasetamol, lazım olduqda morfin"), allergies: tx("Penicillin", "Penisillin"), cognition: "confused" }),
+  p02: care({ ability: "assisted", walking: "assisted", drugs: tx("Ceftriaxone IV, haloperidol 0.5 mg at night", "Seftriakson v/d, gecə haloperidol 0.5 mq"), cognition: "confused" }),
+  p03: care({ ability: "assisted", walking: "assisted", drugs: tx("Nitrofurantoin, donepezil", "Nitrofurantoin, donepezil"), cognition: "dementia" }),
+  p04: care({ ability: "unable", walking: "restricted", head: "limited", headNotes: tx("Keep the head of the bed at 30°", "Çarpayının baş hissəsi 30°-də saxlanılsın"), drugs: tx("Aspirin, atorvastatin through the tube", "Zond vasitəsilə aspirin, atorvastatin") }),
+  p05: care({ ability: "unable", walking: "restricted", drugs: tx("Clopidogrel, ramipril", "Klopidoqrel, ramipril"), allergies: tx("Ibuprofen", "İbuprofen") }),
+  p06: care({ ability: "assisted", walking: "assisted", drugs: tx("Furosemide IV, bisoprolol", "Furosemid v/d, bisoprolol") }),
+  p07: care({ ability: "independent", walking: "independent", drugs: tx("Salbutamol nebuliser, prednisolone", "Salbutamol nebulayzer, prednizolon") }),
+  p08: care({ ability: "assisted", walking: "assisted", drugs: tx("Paracetamol, vitamin D", "Parasetamol, D vitamini"), allergies: tx("Sulfa drugs", "Sulfanilamidlər"), cognition: "confused" }),
+  p09: care({ ability: "independent", walking: "independent", drugs: tx("Furosemide, spironolactone", "Furosemid, spironolakton") }),
+  p10: care({ ability: "assisted", walking: "restricted", drugs: tx("Levodopa/carbidopa at 06, 10, 14 and 18", "Levodopa/karbidopa saat 06, 10, 14 və 18-də"), cognition: "confused" }),
+  p11: care({ surgery: "yes", procedure: tx("Right total knee replacement", "Sağ diz oynağının tam protezlənməsi"), ability: "assisted", walking: "assisted", drugs: tx("Enoxaparin, oxycodone if needed", "Enoksaparin, lazım olduqda oksikodon"), allergies: tx("Latex", "Lateks") }),
+  p12: care({ ability: "unable", walking: "restricted", drugs: tx("Paracetamol; nothing by mouth from midnight", "Parasetamol; gecə yarısından ağızdan heç nə") }),
+  p13: care({ surgery: "yes", procedure: tx("Left total hip replacement", "Sol bud oynağının tam protezlənməsi"), ability: "assisted", walking: "assisted", drugs: tx("Enoxaparin, paracetamol", "Enoksaparin, parasetamol") }),
+  p14: care({ surgery: "yes", procedure: tx("Lumbar spinal fusion, L4–L5", "Bel fəqərələrinin birləşdirilməsi, L4–L5"), ability: "unable", walking: "restricted", head: "limited", headNotes: tx("Log-roll only; keep the spine straight", "Yalnız bütöv çevirmə; onurğa düz saxlanılsın"), drugs: tx("Morphine pump, enoxaparin", "Morfin pompası, enoksaparin"), allergies: tx("Codeine", "Kodein") }),
+};
+for (const p of PATIENTS) p.care ??= SAMPLE_CARE[p.id];
+
 
 /* ---------- lookups ---------- */
 
@@ -622,6 +713,7 @@ export const camerasOf = (wardId: string) => CAMERAS.filter((c) => c.wardId === 
 export const patientsOf = (wardId: string) => PATIENTS.filter((p) => p.wardId === wardId);
 
 export const STATE_LABEL: Record<PatientState, Tx> = {
+  unobserved: tx("Awaiting observation", "Müşahidə gözlənilir"),
   asleep: tx("Asleep", "Yatır"),
   "in-bed": tx("In bed", "Çarpayıda"),
   sitting: tx("Sitting up", "Oturub"),
@@ -631,6 +723,7 @@ export const STATE_LABEL: Record<PatientState, Tx> = {
 };
 
 export const RISK_LABEL: Record<Risk, Tx> = {
+  unassessed: tx("Unassessed", "Qiymətləndirilməyib"),
   high: tx("High", "Yüksək"),
   medium: tx("Medium", "Orta"),
   low: tx("Low", "Aşağı"),
@@ -789,12 +882,12 @@ export function medianResponse(events: WardEvent[]): number {
   return xs.length % 2 ? xs[m] : (xs[m - 1] + xs[m]) / 2;
 }
 
-export function wardFigures(events: WardEvent[], wardId?: string) {
-  const rooms = new Set(ROOMS.filter((r) => !wardId || r.wardId === wardId).map((r) => r.id));
+export function wardFigures(events: WardEvent[], wardId?: string, roster = PATIENTS, locations = ROOMS) {
+  const rooms = new Set(locations.filter((r) => !wardId || r.wardId === wardId).map((r) => r.id));
   const mine = events.filter((e) => rooms.has(e.roomId));
   const day = mine.filter((e) => e.at > Date.now() - 24 * 60 * MIN);
   const cams = CAMERAS.filter((c) => !wardId || c.wardId === wardId);
-  const patients = PATIENTS.filter((p) => !wardId || p.wardId === wardId);
+  const patients = roster.filter((p) => !wardId || p.wardId === wardId);
   return {
     open: mine.filter((e) => e.status === "open").length,
     acknowledged: mine.filter((e) => e.status === "acknowledged").length,

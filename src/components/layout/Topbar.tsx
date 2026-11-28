@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BookOpen, CircleHelp, Compass, LogOut, Search, Settings as SettingsIcon, UserRound, Video } from "lucide-react";
-import { ROLE_LABEL, useAuth } from "@/contexts/AuthContext";
+import { Bell, BookOpen, CircleHelp, Compass, Hospital, Search, Settings as SettingsIcon, UserRound, Video } from "lucide-react";
+import { useStation } from "@/contexts/StationContext";
 import { activeEvents, escalated, useWard } from "@/contexts/WardContext";
 import { useTour } from "@/components/tour/Tour";
 import { APP_TOUR } from "@/components/tour/tours";
-import { CAMERAS, PATIENTS, WARDS, patientOf, roomOf } from "@/data/ward";
+import { CAMERAS, WARDS } from "@/data/ward";
 import { DETECTIONS, detectionOf } from "@/data/detections";
 import { BRAND } from "@/lib/brand";
 import { since, useNow } from "@/hooks/useNow";
@@ -21,18 +21,12 @@ const POP = {
   transition: { duration: 0.16, ease: [0.22, 0.8, 0.3, 1] },
 } as const;
 
-export function initials(name = "") {
-  const parts = name.trim().split(/[\s._@-]+/).filter(Boolean);
-  if (!parts.length) return "P";
-  return (parts[0][0] + (parts[1]?.[0] || "")).toUpperCase();
-}
-
 type Result = { key: string; label: string; meta: string; to: string; icon: React.ElementType };
 
 export default function Topbar() {
   const navigate = useNavigate();
-  const { user, signOut, accountType } = useAuth();
-  const { events, wardId, setWardId } = useWard();
+  const { displayName, view } = useStation();
+  const { events, wardId, setWardId, patients: roster, patientOf, roomOf } = useWard();
   const { t, tx } = useLang();
   const { start } = useTour();
   const now = useNow(5000);
@@ -75,11 +69,11 @@ export default function Topbar() {
   const results: Result[] = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (q.length < 1) return [];
-    const pages = [...destinationsFor(accountType), SETTINGS]
+    const pages = [...destinationsFor(view), SETTINGS]
       .filter((d) => `${d.label.en} ${d.label.az} ${d.keywords || ""}`.toLowerCase().includes(q))
       .slice(0, 4)
       .map((d) => ({ key: d.to, label: tx(d.label), meta: t("Page", "Səhifə"), to: d.to, icon: d.icon }));
-    const patients = PATIENTS.filter((p) => `${p.name} ${tx(p.reason)} ${tx(roomOf(p.roomId)?.name)}`.toLowerCase().includes(q))
+    const patients = roster.filter((p) => `${p.name} ${tx(p.reason)} ${tx(roomOf(p.roomId)?.name)}`.toLowerCase().includes(q))
       .slice(0, 5)
       .map((p) => ({ key: `p-${p.id}`, label: p.name, meta: `${tx(roomOf(p.roomId)?.name)} · ${tx(p.reason)}`, to: `/patients/${p.id}`, icon: UserRound }));
     const cams = CAMERAS.filter((c) => tx(c.name).toLowerCase().includes(q))
@@ -89,7 +83,7 @@ export default function Topbar() {
       .slice(0, 3)
       .map((d) => ({ key: `k-${d.key}`, label: tx(d.title), meta: t("Alerts", "Xəbərdarlıqlar"), to: `/alerts?kind=${d.key}`, icon: d.icon }));
     return [...pages, ...patients, ...cams, ...kinds];
-  }, [query, accountType, t, tx]);
+  }, [query, view, t, tx, roster, roomOf]);
 
   useEffect(() => setCursor(0), [query]);
 
@@ -106,8 +100,7 @@ export default function Topbar() {
     window.setTimeout(() => start(APP_TOUR), 250);
   };
 
-  const displayName = user?.displayName || user?.email?.split("@")[0] || t("Account", "Hesab");
-  const role = tx(ROLE_LABEL[accountType ?? "nurse"]);
+  const role = view === "admin" ? t("Administration", "İdarəetmə") : t("Ward workstation", "Şöbə stansiyası");
 
   return (
     <header className="topbar" ref={rootRef}>
@@ -244,8 +237,8 @@ export default function Topbar() {
         </div>
 
         <div className="topbar__pop-anchor">
-          <button className="topbar__avatar" aria-expanded={openPop === "menu"} aria-label={t("Account", "Hesab")} onClick={() => setOpenPop(openPop === "menu" ? null : "menu")}>
-            <span className="topbar__avatar-img">{initials(displayName)}</span>
+          <button className="topbar__avatar" aria-expanded={openPop === "menu"} aria-label={t("Workstation settings", "Stansiya parametrləri")} onClick={() => setOpenPop(openPop === "menu" ? null : "menu")}>
+            <span className="topbar__avatar-img"><Hospital size={17} /></span>
             <span className="topbar__avatar-text">
               <span className="topbar__avatar-name">{displayName}</span>
               <span className="topbar__avatar-role">{role}</span>
@@ -254,26 +247,9 @@ export default function Topbar() {
           <AnimatePresence>
             {openPop === "menu" && (
               <motion.div className="popover popover--right" {...POP}>
-                <div className="popover__label" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-                  {user?.email}
-                </div>
                 <button className="popover__row" onClick={() => go("/settings")}>
                   <SettingsIcon size={15} />
                   <span className="popover__title">{t("Settings", "Parametrlər")}</span>
-                </button>
-                <div className="popover__rule" />
-                <button
-                  className="popover__row popover__row--danger"
-                  onClick={async () => {
-                    setOpenPop(null);
-                    await signOut();
-                    navigate("/login", { replace: true });
-                  }}
-                >
-                  <LogOut size={15} />
-                  <span className="popover__title" style={{ color: "inherit" }}>
-                    {t("Sign out", "Çıxış")}
-                  </span>
                 </button>
               </motion.div>
             )}

@@ -4,8 +4,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import SideRail from "./SideRail";
 import Topbar from "./Topbar";
 import MobileBar from "./MobileBar";
-import { useFirstVisitTour } from "@/components/tour/Tour";
-import { APP_TOUR } from "@/components/tour/tours";
 
 // The document is what scrolls, so without this a new page opened at the
 // previous page's scroll position. Called once the old page has faded and
@@ -27,7 +25,6 @@ export default function AppLayout() {
   // swap to the *new* page for the length of the exit animation.
   const outlet = useOutlet();
 
-  useFirstVisitTour(APP_TOUR, 1300);
 
   // Back and forward too: left to the browser, it restores the old position
   // on the page that is still fading out — a visible jump before ours.

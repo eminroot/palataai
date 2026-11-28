@@ -64,3 +64,48 @@ buildings in other countries and stand in for a real project's photos until Veri
 | proof/ganja-school/m4-radiators.jpg | [Radiator Reflector installation process composite.jpeg](https://commons.wikimedia.org/wiki/File:Radiator_Reflector_installation_process_composite.jpeg) (one panel of the original composite) | Gareth.randall | Public domain |
 | proof/ganja-school/m4-classroom.jpg | [Classroom (22535158812).jpg](https://commons.wikimedia.org/wiki/File:Classroom_(22535158812).jpg) | Oregon State University | CC BY-SA 2.0 |
 | proof/ganja-school/m4-first-lessons.jpg | [Today's a work day.jpg](https://commons.wikimedia.org/wiki/File:Today%27s_a_work_day.jpg) | Mercedes Steph | CC BY-SA 4.0 |
+
+## Camera clips and stills (`/video/*.mp4`, `feeds/*.jpg`)
+
+Each room camera plays a short looping clip from Pexels, used under the Pexels licence
+(free to use, no attribution required: https://www.pexels.com/license/). They were cut to
+4–12 seconds, scaled to 640 × 360 at 15 fps with no sound, and the still in `feeds/` is the
+clip's first frame. They are staged scenes with actors, standing in for the hospital's own
+streams until the cameras are connected.
+
+Rooms 1–6 of Ward 3B play the ward's own annotated clips, which already show the model's
+overlay, so the console draws no boxes on them. The other cameras use these:
+
+| room | Pexels video |
+|---|---|
+| 3b-07 | https://www.pexels.com/video/6010965/ |
+| 3b-08 | https://www.pexels.com/video/6011437/ |
+| 3b-ce | https://www.pexels.com/video/6129925/ |
+| 3b-cw | https://www.pexels.com/video/6011518/ |
+| 2a-01 | https://www.pexels.com/video/6130537/ |
+| 2a-02 | https://www.pexels.com/video/6010949/ |
+| 2a-c  | https://www.pexels.com/video/6011528/ |
+
+## Sample patient portraits (`patients/*.jpg`)
+
+Portraits from Pexels under the same licence, cropped to 360 × 360. They put a face to the
+made-up sample patients only; the names, ages and diagnoses beside them are invented and say
+nothing about the people photographed. A real ward uses the photo taken at admission, or the
+patient's initials.
+
+| file | Pexels photo |
+|---|---|
+| p01.jpg | https://www.pexels.com/photo/12644998/ |
+| p02.jpg | https://www.pexels.com/photo/7885471/ |
+| p03.jpg | https://www.pexels.com/photo/8136482/ |
+| p04.jpg | https://www.pexels.com/photo/11916363/ |
+| p05.jpg | https://www.pexels.com/photo/3823495/ |
+| p06.jpg | https://www.pexels.com/photo/8528483/ |
+| p07.jpg | https://www.pexels.com/photo/3018993/ |
+| p08.jpg | https://www.pexels.com/photo/1539702/ |
+| p09.jpg | https://www.pexels.com/photo/4186428/ |
+| p10.jpg | https://www.pexels.com/photo/2709718/ |
+| p11.jpg | https://www.pexels.com/photo/6888784/ |
+| p12.jpg | https://www.pexels.com/photo/8899942/ |
+| p13.jpg | https://www.pexels.com/photo/8727416/ |
+| p14.jpg | https://www.pexels.com/photo/11757443/ |

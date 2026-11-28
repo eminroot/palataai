@@ -97,7 +97,7 @@ export function Btn({
     );
   }
   return (
-    <Link className={cls} to={to || "/signup"} onClick={onClick} {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>
+    <Link className={cls} to={to || "/dashboard"} onClick={onClick} {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>
       {inner}
     </Link>
   );

@@ -1,7 +1,7 @@
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { useAuth } from "@/contexts/AuthContext";
+import { useStation } from "@/contexts/StationContext";
 import { useWard } from "@/contexts/WardContext";
 import { useLang } from "@/i18n";
 import { SETTINGS, destinationsFor, isLive, type Destination } from "./nav";
@@ -69,13 +69,13 @@ export function RailItem({
 
 export default function SideRail() {
   const { pathname } = useLocation();
-  const { accountType } = useAuth();
+  const { view } = useStation();
   const badge = useBadge();
 
   return (
     <nav className="rail" aria-label="Primary" data-tour="nav">
       <div className="rail__group">
-        {destinationsFor(accountType).map((d) => (
+        {destinationsFor(view).map((d) => (
           <RailItem key={d.to} d={d} live={isLive(pathname, d)} badge={badge(d)} layoutId="rail-live" />
         ))}
       </div>

@@ -6,9 +6,10 @@ import { Empty, MoreLink, Page, PageHead, Panel, Rise, Stat } from "@/components
 import CameraFeed from "@/components/cctv/CameraFeed";
 import WardMap from "@/components/ward/WardMap";
 import EventRow from "@/components/palata/EventRow";
-import { Initials, Pill, RiskPill, StatePill } from "@/components/palata/bits";
+import { Avatar } from "@/components/ward/people";
+import { Pill, RiskPill, StatePill } from "@/components/palata/bits";
 import { DETECTIONS } from "@/data/detections";
-import { CAMERAS, PATIENTS, roomOf, wardFigures, wardOf, type Patient } from "@/data/ward";
+import { CAMERAS, wardFigures, wardOf, type Patient } from "@/data/ward";
 import { seconds, useNow } from "@/hooks/useNow";
 import { getLang, useLang } from "@/i18n";
 
@@ -27,12 +28,12 @@ export function TurnChip({ minutes }: { minutes: number }) {
 }
 
 export default function Dashboard() {
-  const { events, live, wardId, simulate } = useWard();
+  const { events, live, wardId, simulate, roomOf, patients, rooms: locations } = useWard();
   const { t, tx } = useLang();
   const now = useNow(15_000);
   const ward = wardOf(wardId)!;
-  const f = wardFigures(events, wardId);
-  const rooms = useMemo(() => new Set(PATIENTS.filter((p) => p.wardId === wardId).map((p) => p.roomId)), [wardId]);
+  const f = wardFigures(events, wardId, patients, locations);
+  const rooms = useMemo(() => new Set(patients.filter((p) => p.wardId === wardId).map((p) => p.roomId)), [wardId, patients]);
   const active = activeEvents(events).filter((e) => roomOf(e.roomId)?.wardId === wardId);
 
   // Cameras with something happening first, then the rest of the ward's rooms.
@@ -43,7 +44,7 @@ export default function Dashboard() {
     .map((x) => x.c);
 
   // Who to keep an eye on: out of bed, turns due, then the highest fall risk.
-  const watch = PATIENTS.filter((p) => p.wardId === wardId)
+  const watch = patients.filter((p) => p.wardId === wardId)
     .map((p) => {
       const l = live[p.id];
       const m = turnIn(p, l?.lastTurnAt, now);
@@ -132,7 +133,7 @@ export default function Dashboard() {
               {watch.map(({ p, l, m }) => (
                 <li key={p.id}>
                   <Link to={`/patients/${p.id}`} className="vg-prow">
-                    <Initials name={p.name} size={38} tone={p.risk} />
+                    <Avatar name={p.name} photo={p.photo} size={38} />
                     <span className="vg-prow__say">
                       <b>
                         {p.name}, {p.age}

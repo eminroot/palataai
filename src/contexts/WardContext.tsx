@@ -1,7 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { useAuth } from "./AuthContext";
+import { useStation } from "./StationContext";
+import { useRoster } from "@/hooks/useRoster";
+import { Avatar } from "@/components/ward/people";
 import { detectionOf, SEVERITY, type DetectionKey } from "@/data/detections";
 import {
   LOADED_AT,
@@ -9,8 +11,6 @@ import {
   PATIENTS,
   SAMPLE_EVENTS,
   cameraForRoom,
-  patientOf,
-  roomOf,
   simulatableKinds,
   type Patient,
   type PatientState,
@@ -34,7 +34,7 @@ export type AuditEntry = { at: number; who: string; what: Tx };
 
 type Live = { state: PatientState; lastTurnAt: number | null; lastVisitAt: number };
 
-interface WardCtx {
+interface WardCtx extends ReturnType<typeof useRoster> {
   events: WardEvent[];
   live: Record<string, Live>;
   wardId: string;
@@ -61,7 +61,7 @@ const PREFS = "palata.ward.v1";
 const MIN = 60_000;
 
 /** Paths where the simulation runs: the signed-in console, not the public site. */
-const CONSOLE = /^\/(dashboard|live|alerts|patients|ward-map|cameras|setup|settings|assistant)/;
+const CONSOLE = /^\/(dashboard|live|alerts|patients|ward-map|cameras|setup|settings)/;
 
 function readPrefs(): { wardId: string; privacy: Privacy; simulation: boolean } {
   try {
@@ -100,7 +100,7 @@ const initialLive = (): Record<string, Live> =>
 
 const SEED_AUDIT: AuditEntry[] = [
   { at: LOADED_AT - 41 * MIN, who: "Leyla İ.", what: both("Reviewed the fall clip from Room 8 with the doctor on call", "Palata 8-dəki yıxılma klipinə növbətçi həkimlə baxdı") },
-  { at: LOADED_AT - 3.2 * 60 * MIN, who: "Rauf K.", what: both("Set bed exit for Bed 5C to early (sitting up)", "Çarpayı 5C üçün qalxmanı erkən (oturanda) etdi") },
+  { at: LOADED_AT - 3.2 * 60 * MIN, who: "Rauf K.", what: both("Set bed exit for Bed 5A to early (sitting up)", "Çarpayı 5A üçün qalxmanı erkən (oturanda) etdi") },
   { at: LOADED_AT - 7.6 * 60 * MIN, who: "Sistem", what: both("Camera 2A · Corridor stopped sending frames; IT told", "2A · Dəhliz kamerası dayandı; İT-yə xəbər verildi") },
   { at: LOADED_AT - 22 * 60 * MIN, who: "Rauf K.", what: both("Exported the night shift report for Ward 3B", "3B şöbəsinin gecə növbəsi hesabatını ixrac etdi") },
 ];
@@ -108,16 +108,32 @@ const SEED_AUDIT: AuditEntry[] = [
 let counter = 0;
 
 /** The kinds a simulated event can be for a patient: their watch list, without rounds. */
-const kindsFor = (p: Patient, overrides: Record<string, DetectionKey[]>) =>
+const kindsFor = (p: Patient, overrides: Record<string, DetectionKey[]>): DetectionKey[] =>
   (overrides[p.id] ?? simulatableKinds(p)).filter((k) => k !== "rounding");
 
 export function WardProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { displayName: me } = useStation();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const inConsole = CONSOLE.test(pathname);
+  const roster = useRoster(inConsole);
+  const { patients, patientOf, roomOf } = roster;
   const prefs = useMemo(readPrefs, []);
   const [events, setEvents] = useState<WardEvent[]>(SAMPLE_EVENTS);
   const [live, setLive] = useState<Record<string, Live>>(initialLive);
+  // Patients admitted on this station get a live record too, from the moment they arrived.
+  useEffect(() => {
+    setLive((l) => {
+      const missing = patients.filter((p) => !l[p.id]);
+      if (!missing.length) return l;
+      const next = { ...l };
+      for (const p of missing) {
+        const since = p.admittedAt ?? Date.now();
+        next[p.id] = { state: p.state, lastTurnAt: p.turnEvery ? since : null, lastVisitAt: since };
+      }
+      return next;
+    });
+  }, [patients]);
   const [wardId, setWardIdState] = useState(prefs.wardId);
   const [privacy, setPrivacyState] = useState<Privacy>(prefs.privacy);
   const [simulation, setSimulationState] = useState(prefs.simulation);
@@ -128,7 +144,6 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
   const eventsRef = useRef(events);
   eventsRef.current = events;
 
-  const me = user?.displayName ? `${user.displayName.split(/\s+/)[0]} ${user.displayName.split(/\s+/)[1]?.[0] ?? ""}.`.replace(" .", "") : "—";
 
   const log = useCallback((what: Tx) => setAudit((a) => [{ at: Date.now(), who: me, what }, ...a].slice(0, 200)), [me]);
 
@@ -208,7 +223,7 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  const watchOf = useCallback((patientId: string) => watch[patientId] ?? patientOf(patientId)?.watch ?? [], [watch]);
+  const watchOf = useCallback((patientId: string) => watch[patientId] ?? patientOf(patientId)?.watch ?? [], [watch, patientOf]);
 
   const setWatch = useCallback(
     (patientId: string, kinds: DetectionKey[]) => {
@@ -221,7 +236,7 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
         ),
       );
     },
-    [log],
+    [log, patientOf],
   );
 
   const simulate = useCallback(
@@ -230,17 +245,17 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
       let p: Patient | undefined = opts.patientId ? patientOf(opts.patientId) : undefined;
       if (!p) {
         // A patient on the chosen ward without an open event already, weighted to high risk.
-        const pool = PATIENTS.filter(
-          (x) => x.wardId === wardId && !open.some((e) => e.patientId === x.id) && kindsFor(x, watchRef.current).length,
+        const pool = patients.filter(
+          (x) => x.wardId === wardId && cameraForRoom(x.roomId)?.status !== "offline" && !!cameraForRoom(x.roomId) && !open.some((e) => e.patientId === x.id) && kindsFor(x, watchRef.current).length,
         );
         const weighted = pool.flatMap((x) => (x.risk === "high" ? [x, x, x] : x.risk === "medium" ? [x, x] : [x]));
         p = weighted[Math.floor(Math.random() * weighted.length)];
       }
-      if (!p) return null;
+      if (!p || !cameraForRoom(p.roomId) || cameraForRoom(p.roomId)?.status === "offline") return null;
       const allowed = kindsFor(p, watchRef.current);
-      if (!allowed.length && !opts.kind) return null;
+      if (!allowed.length || (opts.kind && !allowed.includes(opts.kind))) return null;
       const kinds = allowed.filter((k) => k !== "fall" || Math.random() < 0.12);
-      const kind = opts.kind ?? kinds[Math.floor(Math.random() * kinds.length)] ?? "bed-exit";
+      const kind = opts.kind ?? kinds[Math.floor(Math.random() * kinds.length)] ?? allowed[0];
       const now = Date.now();
       const ev: WardEvent = {
         id: `sim-${now}-${++counter}`,
@@ -259,20 +274,26 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
 
       const d = detectionOf(kind)!;
       const room = roomOf(p.roomId);
-      const show = d.severity === "urgent" ? toast.error : d.severity === "high" ? toast.warning : toast;
-      show(`${pick(d.title)} · ${pick(room?.name)}`, {
-        description: `${p.name}, ${p.age} · ${pick(SEVERITY[d.severity].label)}`,
-        action: { label: pick(both("Open", "Aç")), onClick: () => navigate(`/alerts?e=${ev.id}`) },
-        duration: d.severity === "urgent" ? 12_000 : 7_000,
-      });
+      toast.custom((id) => (
+        <button className="ward-toast" onClick={() => {
+          toast.dismiss(id);
+          navigate(`/alerts?e=${ev.id}`);
+        }}>
+          <Avatar name={p.name} photo={p.photo} size={44} dot="red" />
+          <span className="ward-toast__say">
+            <strong>{pick(d.title)} · {pick(room?.name)}</strong>
+            <span>{p.name} · {pick(SEVERITY[d.severity].label)}</span>
+            <em>{pick(both("Tap to see the room, camera and care plan", "Palatanı, kameranı və qulluq planını görmək üçün toxunun"))}</em>
+          </span>
+        </button>
+      ), { duration: d.severity === "urgent" ? 12000 : 7000 });
       return ev;
     },
-    [wardId, navigate],
+    [wardId, navigate, patients, patientOf, roomOf],
   );
 
   // The simulation: a new event every 50 to 100 seconds while someone is in the console,
   // never more than three waiting at once.
-  const inConsole = Boolean(user) && CONSOLE.test(pathname);
   const simulateRef = useRef(simulate);
   simulateRef.current = simulate;
   useEffect(() => {
@@ -291,6 +312,7 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<WardCtx>(
     () => ({
+      ...roster,
       events,
       live,
       wardId,
@@ -308,7 +330,7 @@ export function WardProvider({ children }: { children: React.ReactNode }) {
       setWatch,
       audit,
     }),
-    [events, live, wardId, setWardId, privacy, setPrivacy, simulation, setSimulation, acknowledge, resolve, markFalse, simulate, turned, watchOf, setWatch, audit],
+    [roster, events, live, wardId, setWardId, privacy, setPrivacy, simulation, setSimulation, acknowledge, resolve, markFalse, simulate, turned, watchOf, setWatch, audit],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -2,9 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Menu, Play, X } from "lucide-react";
 import { Btn, Rv, useNavTone } from "./primitives";
-import { useTour } from "@/components/tour/Tour";
-import { LANDING_TOUR } from "@/components/tour/tours";
-import { useAuth } from "@/contexts/AuthContext";
 import { BRAND } from "@/lib/brand";
 import { LangSwitch, useLang } from "@/i18n";
 import Logo from "@/components/palata/Logo";
@@ -32,7 +29,7 @@ const FOOT: { h: [string, string]; items: NavLink[] }[] = [
     items: [
       ["/detections", "What it watches for", "Nəyi izləyir"],
       ["/how-it-works", "How it works", "Necə işləyir"],
-      ["/login", "Try the demo", "Demonu sınayın"],
+      ["/dashboard", "Open ward", "Şöbəni aç"],
     ],
   },
   {
@@ -71,24 +68,11 @@ function NavAnchor({ href, label, onClick }: { href: string; label: string; onCl
   );
 }
 
-export function useReplayLandingTour() {
-  const { start } = useTour();
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-  return () => {
-    if (pathname !== "/") navigate("/");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    window.setTimeout(() => start(LANDING_TOUR), pathname === "/" ? 350 : 700);
-  };
-}
-
 export function LpPage({ children, links = SITE_LINKS }: { children: React.ReactNode; links?: NavLink[] }) {
   const page = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
   const [navDark, setNavDark] = useState(false);
   const [menu, setMenu] = useState(false);
-  const replay = useReplayLandingTour();
-  const { user } = useAuth();
   const { t, lang } = useLang();
   const label = (l: NavLink) => (lang === "az" ? l[2] : l[1]);
 
@@ -111,8 +95,7 @@ export function LpPage({ children, links = SITE_LINKS }: { children: React.React
     };
   }, [menu]);
 
-  const account = user ? (["/dashboard", t("Console", "Panel")] as const) : (["/login", t("Log in", "Daxil ol")] as const);
-  const cta = user ? t("Open the console", "Panelə keç") : t("Try the demo", "Demonu sınayın");
+  const cta = t("Open ward", "Şöbəni aç");
 
   return (
     <div className="lp" ref={page}>
@@ -131,11 +114,8 @@ export function LpPage({ children, links = SITE_LINKS }: { children: React.React
             <button className="lp-burger" onClick={() => setMenu(true)} aria-label={t("Open menu", "Menyunu aç")}>
               <Menu style={{ width: 18, height: 18 }} />
             </button>
-            <Link className="lp-nav__login" to={account[0]}>
-              {account[1]}
-            </Link>
             <span data-tour="lp-nav-start" style={{ display: "inline-flex" }}>
-              <Btn to={user ? "/dashboard" : "/login"} label={cta} size="sm" />
+              <Btn to="/dashboard" label={cta} size="sm" />
             </span>
           </div>
         </Rv>
@@ -154,12 +134,9 @@ export function LpPage({ children, links = SITE_LINKS }: { children: React.React
           {links.map((l) => (
             <NavAnchor key={l[0]} href={l[0]} label={label(l)} onClick={() => setMenu(false)} />
           ))}
-          <Link to={account[0]} onClick={() => setMenu(false)}>
-            {account[1]}
-          </Link>
           <LangSwitch />
           <div className="lp-drawer__foot">
-            <Btn to={user ? "/dashboard" : "/login"} label={cta} onClick={() => setMenu(false)} />
+            <Btn to="/dashboard" label={cta} onClick={() => setMenu(false)} />
           </div>
         </div>
       </div>
@@ -174,12 +151,6 @@ export function LpPage({ children, links = SITE_LINKS }: { children: React.React
                 <Logo />
               </Link>
               <p>{t("Patient safety from the cameras a hospital already has.", "Xəstəxananın mövcud kameraları ilə xəstə təhlükəsizliyi.")}</p>
-              <button className="lp-tourlink" onClick={replay} style={{ alignSelf: "flex-start" }}>
-                <i>
-                  <Play />
-                </i>
-                {t("Replay the tour", "Turu yenidən izlə")}
-              </button>
             </div>
             {FOOT.map((c) => (
               <div className="lp-foot__col" key={c.h[0]}>

@@ -1,76 +1,60 @@
-import React, { useMemo, useRef, useState } from "react";
-import { detectionOf } from "@/data/detections";
-import {
-  BEDS,
-  CAMERAS,
-  ROOMS,
-  patientOf,
-  turnDueIn,
-  type Patient,
-  type Room,
-  type WardEvent,
-} from "@/data/ward";
-import { activeEvents } from "@/contexts/WardContext";
-import { useLang, type Tx } from "@/i18n";
+import React from "react";
+import { BellRing, Cctv, Footprints, Hospital, PackageOpen, Plus, VideoOff } from "lucide-react";
+import { useWard, activeEvents } from "@/contexts/WardContext";
+import { useLang } from "@/i18n";
+import { stateTone } from "@/components/palata/bits";
+import { Avatar } from "@/components/ward/people";
+import { type Room, type WardEvent, type Patient, cameraOf, wardOf } from "@/data/ward";
 
 /**
- * A ward's floor plan as an interactive SVG: the rooms either side of the corridor, every
- * bed with its patient's initials, every camera with the cone it sees, and the state of
- * each room drawn on it. A room with an event waiting turns red and pulses, one a nurse
- * is on the way to turns amber, a turn that is due rings it amber, and a camera that is
- * down hatches it, because nobody is watching that room.
+ * The ward as it is laid out on the floor: the rooms where they really are on either side of
+ * the corridor, each one showing its own camera picture and the faces of the patients in its
+ * beds. A room that needs someone is ringed red; a nurse on the way, amber. The nurses'
+ * station sits at the end where it is on the ward.
  *
- * Hover or focus a room for its patients; click or press Enter to choose it.
+ * Positions come from each room's `plan` box (3B is drawn 1000 x 560, 2A 1000 x 300).
  */
 
-export type RoomTone = "alert" | "warn" | "ack" | "due" | "off" | "empty" | "ok";
-
-type LiveMap = Record<string, { state: string; lastTurnAt: number | null; lastVisitAt: number }>;
-
-const SIZE: Record<string, [number, number]> = { "3b": [1000, 560], "2a": [1000, 300] };
-
-/** Spaces on the plan without a camera, drawn for orientation only. */
-const FIXED: Record<string, { x: number; y: number; w: number; h: number; label: Tx; dark?: boolean }[]> = {
-  "3b": [
-    { x: 40, y: 40, w: 110, h: 190, label: { en: "Nurses' station", az: "Tibb bacısı · postu" }, dark: true },
-    { x: 40, y: 330, w: 110, h: 190, label: { en: "Sluice · store", az: "Sanitar · anbar" } },
-  ],
-  "2a": [
-    { x: 40, y: 30, w: 110, h: 170, label: { en: "Nurses' station", az: "Tibb bacısı · postu" }, dark: true },
-    { x: 740, y: 30, w: 200, h: 170, label: { en: "Plaster room", az: "Gips otağı" } },
-  ],
+type Live = Record<string, { lastTurnAt: number | null; state?: Patient["state"] }>;
+export const TONE_SAY = {
+  alert: { en: "Needs assistance", az: "Kömək lazımdır" },
+  ack: { en: "Nurse on the way", az: "Tibb bacısı yoldadır" },
+  due: { en: "Turn due", az: "Çevirmə vaxtı" },
+  off: { en: "Camera offline", az: "Kamera sönüb" },
+  unlinked: { en: "No camera assigned", az: "Kamera təyin edilməyib" },
+  empty: { en: "Vacant", az: "Boşdur" },
+  ok: { en: "All quiet", az: "Sakitdir" },
 };
+export type Tone = keyof typeof TONE_SAY;
 
-function minutesLate(p: Patient, live: LiveMap, now: number) {
-  const t = live[p.id]?.lastTurnAt;
-  if (!p.turnEvery || t == null) return turnDueIn(p);
-  return p.turnEvery - (now - t) / 60_000;
-}
-
-export function roomTone(room: Room, events: WardEvent[], live: LiveMap, now: number): RoomTone {
+export function roomTone(room: Room, events: WardEvent[], live: Live, now: number, patients: Patient[]): Tone {
   const active = activeEvents(events).filter((e) => e.roomId === room.id);
-  const open = active.filter((e) => e.status === "open");
-  if (open.some((e) => detectionOf(e.kind)?.severity !== "routine")) return "alert";
-  if (open.length) return "warn";
+  if (active.some((e) => e.status === "open")) return "alert";
   if (active.length) return "ack";
-  const cam = CAMERAS.find((c) => c.id === room.cameraId);
-  if (cam?.status === "offline") return "off";
-  const beds = BEDS.filter((b) => b.roomId === room.id);
-  const patients = beds.map((b) => patientOf(b.patientId)).filter(Boolean) as Patient[];
-  if (room.kind !== "corridor" && !patients.length) return "empty";
-  if (patients.some((p) => (minutesLate(p, live, now) ?? 99) <= 15)) return "due";
+  if (!room.cameraId) return "unlinked";
+  if (cameraOf(room.cameraId)?.status === "offline") return "off";
+  const here = patients.filter((p) => p.roomId === room.id);
+  if (here.some((p) => p.turnEvery && live[p.id]?.lastTurnAt && now - live[p.id].lastTurnAt! >= (p.turnEvery - 15) * 60000)) return "due";
+  if (!here.length && room.kind !== "corridor") return "empty";
   return "ok";
 }
 
-export const TONE_SAY: Record<RoomTone, Tx> = {
-  alert: { en: "Needs someone", az: "Kömək lazımdır" },
-  warn: { en: "Reminder", az: "Xatırlatma" },
-  ack: { en: "Nurse on the way", az: "Tibb bacısı yoldadır" },
-  due: { en: "Turn due soon", az: "Çevirmə vaxtıdır" },
-  off: { en: "Camera down", az: "Kamera sönüb" },
-  empty: { en: "Empty", az: "Boşdur" },
-  ok: { en: "All quiet", az: "Sakitdir" },
+const SIZE: Record<string, [number, number]> = { "3b": [1000, 560], "2a": [1000, 300] };
+/** Where the station and the store room are, in the same units as the rooms. */
+const FIXED: Record<string, { kind: "station" | "utility"; x: number; y: number; w: number; h: number }[]> = {
+  "3b": [
+    { kind: "station", x: 30, y: 40, w: 120, h: 190 },
+    { kind: "utility", x: 30, y: 330, w: 120, h: 190 },
+  ],
+  "2a": [{ kind: "station", x: 30, y: 30, w: 120, h: 170 }],
 };
+
+const box = (p: { x: number; y: number; w: number; h: number }, [W, H]: [number, number]): React.CSSProperties => ({
+  left: `${(p.x / W) * 100}%`,
+  top: `${(p.y / H) * 100}%`,
+  width: `${(p.w / W) * 100}%`,
+  height: `${(p.h / H) * 100}%`,
+});
 
 export default function WardMap({
   wardId,
@@ -80,255 +64,108 @@ export default function WardMap({
   selected,
   onSelect,
   compact = false,
-  className = "",
 }: {
   wardId: string;
   events: WardEvent[];
-  live: LiveMap;
+  live: Live;
   now: number;
   selected?: string | null;
-  onSelect?: (roomId: string) => void;
+  onSelect?: (id: string) => void;
   compact?: boolean;
-  className?: string;
 }) {
   const { t, tx } = useLang();
-  const [w, h] = SIZE[wardId] ?? SIZE["3b"];
-  const rooms = ROOMS.filter((r) => r.wardId === wardId);
-  const wrap = useRef<HTMLDivElement>(null);
-  const [tip, setTip] = useState<{ room: Room; x: number; y: number } | null>(null);
-  const tones = useMemo(() => Object.fromEntries(rooms.map((r) => [r.id, roomTone(r, events, live, now)])), [rooms, events, live, now]);
-
-  const corridor = rooms.filter((r) => r.kind === "corridor");
-  const corridorBand = corridor.length
-    ? {
-        x: Math.min(...corridor.map((r) => r.plan.x)) - 20,
-        y: corridor[0].plan.y,
-        w: Math.max(...corridor.map((r) => r.plan.x + r.plan.w)) - Math.min(...corridor.map((r) => r.plan.x)) + 20,
-        h: corridor[0].plan.h,
-      }
-    : null;
-
-  const showTip = (room: Room, e: React.MouseEvent | React.FocusEvent) => {
-    const box = wrap.current?.getBoundingClientRect();
-    if (!box) return;
-    if ("clientX" in e) setTip({ room, x: e.clientX - box.left, y: e.clientY - box.top });
-    else {
-      const t = (e.target as Element).getBoundingClientRect();
-      setTip({ room, x: t.left - box.left + t.width / 2, y: t.top - box.top + 12 });
-    }
-  };
+  const { rooms, bedsIn, patients, patientOf } = useWard();
+  const size = SIZE[wardId] ?? [1000, 560];
+  const ward = wardOf(wardId);
+  const onPlan = rooms.filter((r) => r.wardId === wardId && r.plan.w);
+  const press = (room: Room) =>
+    onSelect
+      ? { onClick: () => onSelect(room.id), "aria-pressed": selected === room.id }
+      : { tabIndex: -1 };
+  const Tag = onSelect ? "button" : "div";
 
   return (
-    <div className={"wm" + (compact ? " wm--compact" : "") + " " + className} ref={wrap} onMouseLeave={() => setTip(null)}>
-      <svg viewBox={`0 0 ${w} ${h}`} className="wm__svg" role="group" aria-label={t("Ward plan", "Şöbə planı")}>
-        <defs>
-          <pattern id={`wm-hatch-${wardId}`} width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="10" height="10" fill="#f0f5fd" />
-            <line x1="0" y1="0" x2="0" y2="10" stroke="rgba(15, 31, 61,.14)" strokeWidth="4" />
-          </pattern>
-        </defs>
+    <div className={"wplan" + (compact ? " wplan--compact" : "")} style={{ aspectRatio: `${size[0]} / ${size[1]}` }} role="group" aria-label={t("Ward floor plan", "Şöbənin mərtəbə planı")}>
+      {(FIXED[wardId] ?? []).map((f) => (
+        <div key={f.kind} className={"wplan-fixed wplan-fixed--" + f.kind} style={box(f, size)}>
+          {f.kind === "station" ? <Hospital aria-hidden="true" /> : <PackageOpen aria-hidden="true" />}
+          {!compact && (
+            <span>
+              {f.kind === "station" ? t("Nurses’ station", "Tibb bacısı postu") : t("Store room", "Anbar")}
+              {f.kind === "station" && ward ? <em>{t(`${ward.nurses.length} on shift`, `Növbədə ${ward.nurses.length} nəfər`)}</em> : null}
+            </span>
+          )}
+        </div>
+      ))}
 
-        <rect x="10" y="10" width={w - 20} height={h - 20} rx="22" className="wm__floor" />
+      {onPlan
+        .filter((r) => r.kind === "corridor")
+        .map((r) => {
+          const tone = roomTone(r, events, live, now, patients);
+          const cam = cameraOf(r.cameraId);
+          return (
+            <Tag key={r.id} className={"wplan-corridor tone-" + tone + (selected === r.id ? " is-selected" : "")} style={box(r.plan, size)} {...press(r)} aria-label={tx(r.name)}>
+              <Footprints aria-hidden="true" />
+              {!compact && <span>{tx(r.name)}</span>}
+              {cam ? <i className={"wplan-cam" + (cam.status === "offline" ? " is-off" : "")} aria-hidden="true" /> : null}
+            </Tag>
+          );
+        })}
 
-        {corridorBand ? (
-          <g>
-            <rect x={corridorBand.x} y={corridorBand.y} width={corridorBand.w} height={corridorBand.h} rx="10" className="wm__corridor" />
-            <line
-              x1={corridorBand.x + 20}
-              x2={corridorBand.x + corridorBand.w - 20}
-              y1={corridorBand.y + corridorBand.h / 2}
-              y2={corridorBand.y + corridorBand.h / 2}
-              className="wm__dash"
-            />
-            <text x={corridorBand.x + corridorBand.w / 2} y={corridorBand.y + corridorBand.h / 2 - 10} className="wm__corridor-label">
-              {t("Corridor", "Dəhliz")}
-            </text>
-            <g transform={`translate(${corridorBand.x - 4} ${corridorBand.y + corridorBand.h / 2})`} className="wm__exit">
-              <path d="M10 -14 L-8 0 L10 14" />
-              <text x="16" y="28">
-                {t("Exit", "Çıxış")}
-              </text>
-            </g>
-          </g>
-        ) : null}
-
-        {(FIXED[wardId] ?? []).map((f) => (
-          <g key={f.label.en}>
-            <rect x={f.x} y={f.y} width={f.w} height={f.h} rx="12" className={f.dark ? "wm__fixed wm__fixed--dark" : "wm__fixed"} />
-            <text x={f.x + f.w / 2} y={f.y + f.h / 2} className={f.dark ? "wm__fixed-label wm__fixed-label--dark" : "wm__fixed-label"}>
-              {tx(f.label).split(" · ").map((part, i, all) => (
-                <tspan key={part} x={f.x + f.w / 2} dy={i === 0 ? (all.length - 1) * -8 : 16}>
-                  {part}
-                </tspan>
-              ))}
-            </text>
-          </g>
-        ))}
-
-        {rooms
-          .filter((r) => r.kind !== "corridor")
-          .map((r) => {
-            const tone = tones[r.id];
-            const beds = BEDS.filter((b) => b.roomId === r.id);
-            const { x, y, w: rw, h: rh } = r.plan;
-            const bedW = Math.min(52, (rw - 28 - (beds.length - 1) * 10) / Math.max(1, beds.length));
-            const bedH = Math.min(82, rh - 82);
-            const startX = x + (rw - (beds.length * bedW + (beds.length - 1) * 10)) / 2;
-            const cam = CAMERAS.find((c) => c.id === r.cameraId);
-            const active = activeEvents(events).filter((e) => e.roomId === r.id);
-            const hotPatients = new Set(active.map((e) => e.patientId));
-            return (
-              <g
-                key={r.id}
-                className={`wm__room wm__room--${tone}` + (selected === r.id ? " is-selected" : "") + (onSelect ? " is-clickable" : "")}
-                tabIndex={onSelect ? 0 : -1}
-                role={onSelect ? "button" : undefined}
-                aria-label={`${tx(r.name)}: ${tx(TONE_SAY[tone])}`}
-                onClick={() => onSelect?.(r.id)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onSelect?.(r.id);
-                  }
-                }}
-                onMouseMove={(e) => showTip(r, e)}
-                onFocus={(e) => showTip(r, e)}
-                onBlur={() => setTip(null)}
-              >
-                <rect
-                  x={x}
-                  y={y}
-                  width={rw}
-                  height={rh}
-                  rx="14"
-                  className="wm__box"
-                  fill={tone === "off" ? `url(#wm-hatch-${wardId})` : undefined}
-                />
-                {tone === "alert" || tone === "warn" ? (
-                  <rect x={x} y={y} width={rw} height={rh} rx="14" className="wm__pulse" />
+      {onPlan
+        .filter((r) => r.kind !== "corridor")
+        .map((r) => {
+          const tone = roomTone(r, events, live, now, patients);
+          const cam = cameraOf(r.cameraId);
+          const beds = bedsIn(r.id);
+          const alert = activeEvents(events).find((e) => e.roomId === r.id);
+          const say = [tx(r.name), tx(TONE_SAY[tone]), ...beds.map((b) => patientOf(b.patientId)?.name ?? t("vacant bed", "boş çarpayı"))].join(" · ");
+          return (
+            <Tag key={r.id} className={"wplan-room tone-" + tone + (selected === r.id ? " is-selected" : "") + (!compact && (tone === "alert" || tone === "ack" || tone === "due") ? " has-flag" : "")} style={box(r.plan, size)} {...press(r)} aria-label={say} title={say}>
+              {cam && cam.status !== "offline" ? <img className="wplan-room__img" src={cam.feed} alt="" loading="lazy" draggable={false} /> : <span className="wplan-room__img wplan-room__img--none" />}
+              <span className="wplan-room__shade" aria-hidden="true" />
+              <span className="wplan-room__top">
+                <span className="wplan-room__no">{compact ? r.short : tx(r.name)}</span>
+                {cam?.status === "offline" ? (
+                  <span className="wplan-room__flag wplan-room__flag--off">
+                    <VideoOff aria-hidden="true" />
+                  </span>
+                ) : tone === "alert" || tone === "ack" || tone === "due" ? (
+                  <span className={"wplan-room__flag wplan-room__flag--" + tone}>
+                    <BellRing aria-hidden="true" />
+                    {!compact && <span>{tx(TONE_SAY[tone])}</span>}
+                  </span>
+                ) : !compact && cam ? (
+                  <span className="wplan-room__live" aria-hidden="true">
+                    <Cctv />
+                  </span>
                 ) : null}
-                <text x={x + 14} y={y + 24} className="wm__name">
-                  {tx(r.name)}
-                </text>
-                {!compact ? (
-                  <text x={x + 14} y={y + 42} className="wm__sub">
-                    {tx(TONE_SAY[tone])}
-                  </text>
-                ) : null}
-
-                {beds.map((b, i) => {
+              </span>
+              <span className="wplan-room__beds">
+                {beds.map((b) => {
                   const p = patientOf(b.patientId);
-                  const bx = startX + i * (bedW + 10);
-                  const by = y + rh - bedH - 16;
-                  const hot = p && hotPatients.has(p.id);
+                  if (!p) {
+                    return (
+                      <span key={b.id} className="wplan-bed wplan-bed--free">
+                        <span className="wplan-bed__free" style={{ width: compact ? 22 : 34, height: compact ? 22 : 34 }}>
+                          <Plus aria-hidden="true" />
+                        </span>
+                        {!compact && beds.length < 3 && <em>{t("Free", "Boş")}</em>}
+                      </span>
+                    );
+                  }
+                  const hot = alert?.patientId === p.id;
                   return (
-                    <g key={b.id} className={"wm__bed" + (hot ? " is-hot" : "") + (!p ? " is-empty" : "")}>
-                      <rect x={bx} y={by} width={bedW} height={bedH} rx="8" />
-                      <rect x={bx + 6} y={by + 6} width={bedW - 12} height={12} rx="4" className="wm__pillow" />
-                      {p ? (
-                        <>
-                          <text x={bx + bedW / 2} y={by + bedH / 2 + 12} className="wm__initials">
-                            {p.name
-                              .replace(/\./g, "")
-                              .split(/\s+/)
-                              .map((s) => s[0])
-                              .join("")}
-                          </text>
-                          <circle cx={bx + bedW - 8} cy={by + bedH - 8} r="4" className={`wm__risk wm__risk--${p.risk}`} />
-                        </>
-                      ) : (
-                        <text x={bx + bedW / 2} y={by + bedH / 2 + 12} className="wm__initials wm__initials--empty">
-                          —
-                        </text>
-                      )}
-                    </g>
+                    <span key={b.id} className={"wplan-bed" + (hot ? " is-hot" : "")}>
+                      <Avatar name={p.name} photo={p.photo} size={compact ? 22 : 34} dot={compact ? undefined : stateTone(live[p.id]?.state ?? p.state)} />
+                      {!compact && beds.length < 3 && <em>{p.name.split(" ")[0]}</em>}
+                    </span>
                   );
                 })}
-
-                {cam ? (
-                  <g className={"wm__cam" + (cam.status !== "online" ? ` is-${cam.status}` : "")} transform={`translate(${x + rw - 20} ${y + 20})`}>
-                    <path d="M0 0 L-46 58 L-6 66 Z" className="wm__cone" />
-                    <circle r="7" />
-                    {cam.status === "offline" ? <line x1="-6" y1="-6" x2="6" y2="6" className="wm__camx" /> : null}
-                  </g>
-                ) : null}
-              </g>
-            );
-          })}
-
-        {rooms
-          .filter((r) => r.kind === "corridor")
-          .map((r) => {
-            const cam = CAMERAS.find((c) => c.id === r.cameraId);
-            const tone = tones[r.id];
-            const cx = r.plan.x + r.plan.w - 24;
-            const cy = r.plan.y + 18;
-            return (
-              <g
-                key={r.id}
-                className={`wm__ccam wm__room--${tone}` + (onSelect ? " is-clickable" : "") + (selected === r.id ? " is-selected" : "")}
-                tabIndex={onSelect ? 0 : -1}
-                role={onSelect ? "button" : undefined}
-                aria-label={`${tx(r.name)}: ${tx(TONE_SAY[tone])}`}
-                onClick={() => onSelect?.(r.id)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onSelect?.(r.id);
-                  }
-                }}
-                onMouseMove={(e) => showTip(r, e)}
-                onFocus={(e) => showTip(r, e)}
-                onBlur={() => setTip(null)}
-              >
-                <rect x={r.plan.x} y={r.plan.y} width={r.plan.w} height={r.plan.h} rx="10" className="wm__cband" />
-                <g className={"wm__cam" + (cam && cam.status !== "online" ? ` is-${cam.status}` : "")} transform={`translate(${cx} ${cy})`}>
-                  <path d="M0 0 L-70 34 L-70 -2 Z" className="wm__cone" />
-                  <circle r="7" />
-                  {cam?.status === "offline" ? <line x1="-6" y1="-6" x2="6" y2="6" className="wm__camx" /> : null}
-                </g>
-              </g>
-            );
-          })}
-      </svg>
-
-      {tip ? <RoomTip room={tip.room} tone={tones[tip.room.id]} x={tip.x} y={tip.y} events={events} /> : null}
-    </div>
-  );
-}
-
-function RoomTip({ room, tone, x, y, events }: { room: Room; tone: RoomTone; x: number; y: number; events: WardEvent[] }) {
-  const { t, tx } = useLang();
-  const beds = BEDS.filter((b) => b.roomId === room.id);
-  const active = activeEvents(events).filter((e) => e.roomId === room.id);
-  const cam = CAMERAS.find((c) => c.id === room.cameraId);
-  return (
-    <div className="wm__tip" style={{ left: x, top: y }} role="tooltip">
-      <b>{tx(room.name)}</b>
-      <span className={`wm__tip-tone wm__tip-tone--${tone}`}>{tx(TONE_SAY[tone])}</span>
-      {active.map((e) => {
-        const d = detectionOf(e.kind);
-        const p = patientOf(e.patientId);
-        return (
-          <span key={e.id} className="wm__tip-row wm__tip-row--hot">
-            {d ? tx(d.title) : ""}
-            {p ? ` · ${p.name}` : ""}
-          </span>
-        );
-      })}
-      {beds.map((b) => {
-        const p = patientOf(b.patientId);
-        return (
-          <span key={b.id} className="wm__tip-row">
-            {tx(b.label)}: {p ? `${p.name}, ${p.age}` : t("empty", "boş")}
-          </span>
-        );
-      })}
-      {cam ? (
-        <span className="wm__tip-cam">
-          {cam.status === "online" ? t("Camera online", "Kamera işləyir") : cam.status === "lagging" ? t(`Camera slow, ${cam.fps} fps`, `Kamera yavaşdır, ${cam.fps} kadr/san`) : t("Camera down", "Kamera sönüb")}
-        </span>
-      ) : null}
+              </span>
+            </Tag>
+          );
+        })}
     </div>
   );
 }

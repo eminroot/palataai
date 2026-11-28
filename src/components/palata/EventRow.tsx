@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, Footprints } from "lucide-react";
 import { detectionOf } from "@/data/detections";
-import { cameraOf, patientOf, roomOf, type WardEvent } from "@/data/ward";
+import { cameraOf, type WardEvent } from "@/data/ward";
 import { escalated, useWard } from "@/contexts/WardContext";
 import { clock, seconds, stopwatch, useNow } from "@/hooks/useNow";
 import CameraFeed from "@/components/cctv/CameraFeed";
@@ -16,7 +16,7 @@ import CloseForm from "./CloseForm";
  * event waits; the row opens to the room's camera and the ways to close it.
  */
 export default function EventRow({ event: e, defaultOpen = false }: { event: WardEvent; defaultOpen?: boolean }) {
-  const { acknowledge } = useWard();
+  const { acknowledge, patientOf, roomOf } = useWard();
   const { t, tx } = useLang();
   const now = useNow(1000);
   const [open, setOpen] = useState(defaultOpen);
@@ -64,7 +64,7 @@ export default function EventRow({ event: e, defaultOpen = false }: { event: War
               </Link>
             </div>
           ) : null}
-          <div className="er__detail">
+          <div className="er__detail"><Link className="text-action" to={`/alerts?e=${e.id}`}>{t("Open alert details", "Siqnalın təfərrüatları")}</Link>
             <dl className="facts">
               <div>
                 <dt>{t("Seen", "Görülüb")}</dt>

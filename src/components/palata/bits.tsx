@@ -19,6 +19,7 @@ export function Pill({ tone = "gray", children, title }: { tone?: PillTone; chil
 }
 
 const STATE_TONE: Record<PatientState, PillTone> = {
+  unobserved: "gray",
   asleep: "blue",
   "in-bed": "green",
   sitting: "amber",
@@ -32,7 +33,7 @@ export function StatePill({ state }: { state: PatientState }) {
   return <Pill tone={STATE_TONE[state]}>{tx(STATE_LABEL[state])}</Pill>;
 }
 
-const RISK_TONE: Record<Risk, PillTone> = { high: "red", medium: "amber", low: "green" };
+const RISK_TONE: Record<Risk, PillTone> = { unassessed: "gray", high: "red", medium: "amber", low: "green" };
 
 export function RiskPill({ risk }: { risk: Risk }) {
   const { tx } = useLang();
@@ -70,26 +71,52 @@ export function LiveMark({ label }: { label: string }) {
   );
 }
 
-/** A patient's initials on a tint that is the same for the same name every time. */
-export function Initials({ name, size = 36, tone }: { name: string; size?: number; tone?: Risk }) {
-  const letters = name
-    .replace(/\./g, "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  const hue = 200 + (h % 40);
+/**
+ * The status badge of the ward pages: as wide as its words, with a dot or an icon in front.
+ * `Pill` keeps one width for the dense dashboard columns; these sit in sentences and lists.
+ */
+export function Badge({
+  tone = "gray",
+  icon: Icon,
+  pulse = false,
+  children,
+  title,
+}: {
+  tone?: PillTone;
+  icon?: React.ElementType;
+  pulse?: boolean;
+  children: React.ReactNode;
+  title?: string;
+}) {
   return (
-    <span
-      className={"v-avatar" + (tone ? ` vg-ring vg-ring--${tone}` : "")}
-      aria-hidden="true"
-      style={{ width: size, height: size, fontSize: size * 0.36, background: `hsl(${hue} 60% 93%)`, color: `hsl(${hue} 55% 30%)` }}
-    >
-      {letters}
+    <span className={`badge badge--${tone}${pulse ? " badge--pulse" : ""}`} title={title}>
+      {Icon ? <Icon aria-hidden="true" /> : <i className="badge__dot" aria-hidden="true" />}
+      {children}
     </span>
   );
+}
+
+export const stateTone = (state: PatientState) => STATE_TONE[state];
+
+export function StateBadge({ state }: { state: PatientState }) {
+  const { tx } = useLang();
+  return <Badge tone={STATE_TONE[state]}>{tx(STATE_LABEL[state])}</Badge>;
+}
+
+export function RiskBadge({ risk, short = false }: { risk: Risk; short?: boolean }) {
+  const { t, tx } = useLang();
+  return (
+    <Badge tone={RISK_TONE[risk]}>
+      {short ? tx(RISK_LABEL[risk]) : t(`Fall risk: ${tx(RISK_LABEL[risk]).toLowerCase()}`, `Yıxılma riski: ${tx(RISK_LABEL[risk]).toLowerCase()}`)}
+    </Badge>
+  );
+}
+
+export function StatusBadge({ status, escalated = false }: { status: EventStatus; escalated?: boolean }) {
+  const { t } = useLang();
+  if (escalated) return <Badge tone="red" pulse>{t("Escalated", "Ötürülüb")}</Badge>;
+  if (status === "open") return <Badge tone="red" pulse>{t("Waiting", "Gözləyir")}</Badge>;
+  if (status === "acknowledged") return <Badge tone="amber">{t("Nurse on the way", "Tibb bacısı yolda")}</Badge>;
+  if (status === "resolved") return <Badge tone="green">{t("Resolved", "Həll olundu")}</Badge>;
+  return <Badge tone="gray">{t("False alarm", "Yanlış siqnal")}</Badge>;
 }

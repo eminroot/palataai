@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { MoreHorizontal } from "lucide-react";
-import { useAuth } from "@/contexts/AuthContext";
+import { useStation } from "@/contexts/StationContext";
 import { SETTINGS, destinationsFor, isLive } from "./nav";
 import { RailItem, useBadge } from "./SideRail";
 import { useLang } from "@/i18n";
@@ -16,14 +16,14 @@ const PRIMARY = ["/dashboard", "/live", "/alerts", "/patients"];
 
 export default function MobileBar() {
   const { pathname } = useLocation();
-  const { accountType } = useAuth();
+  const { view } = useStation();
   const [sheet, setSheet] = useState(false);
   const badge = useBadge();
   const { t } = useLang();
 
   useEffect(() => setSheet(false), [pathname]);
 
-  const all = destinationsFor(accountType);
+  const all = destinationsFor(view);
   const primary = all.filter((d) => PRIMARY.includes(d.to));
   const rest = [...all.filter((d) => !PRIMARY.includes(d.to)), SETTINGS];
   const moreLive = rest.some((d) => isLive(pathname, d));

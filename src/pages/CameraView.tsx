@@ -6,9 +6,9 @@ import { Empty, Page, PageHead, Panel, Rise } from "@/components/console/kit";
 import CameraFeed from "@/components/cctv/CameraFeed";
 import PrivacySwitch from "@/components/palata/PrivacySwitch";
 import EventRow from "@/components/palata/EventRow";
-import { Initials, KindTag, Pill, RiskPill, StatePill } from "@/components/palata/bits";
+import { KindTag, Pill, RiskPill, StatePill } from "@/components/palata/bits";
 import { detectionOf, type DetectionKey } from "@/data/detections";
-import { CAMERAS, bedsIn, cameraOf, patientOf, roomOf, simulatableKinds } from "@/data/ward";
+import { CAMERAS, cameraOf, roomOf } from "@/data/ward";
 import { useNow } from "@/hooks/useNow";
 import { useLang } from "@/i18n";
 import { TurnChip, turnIn } from "./Dashboard";
@@ -18,7 +18,7 @@ import { TurnChip, turnIn } from "./Dashboard";
 export default function CameraView() {
   const { cameraId } = useParams();
   const cam = cameraOf(cameraId);
-  const { events, live, simulate, turned } = useWard();
+  const { events, live, simulate, turned, bedsIn, patientOf, watchOf } = useWard();
   const { t, tx } = useLang();
   const now = useNow(15_000);
   const [pick, setPick] = useState<string>("");
@@ -39,7 +39,7 @@ export default function CameraView() {
   const i = siblings.findIndex((c) => c.id === cam.id);
   const prev = siblings[(i - 1 + siblings.length) % siblings.length];
   const next = siblings[(i + 1) % siblings.length];
-  const options = patients.flatMap(({ p }) => (p ? simulatableKinds(p).map((k) => ({ value: `${p.id}:${k}`, label: `${p.name}: ${tx(detectionOf(k)?.title)}` })) : []));
+  const options = patients.flatMap(({ p }) => (p ? watchOf(p.id).filter((k) => k !== "rounding").map((k) => ({ value: `${p.id}:${k}`, label: `${p.name}: ${tx(detectionOf(k)?.title)}` })) : []));
 
   return (
     <Page>
@@ -115,7 +115,6 @@ export default function CameraView() {
                     return (
                       <li key={b.id}>
                         <Link to={`/patients/${p.id}`} className="vg-roomlist__who">
-                          <Initials name={p.name} size={40} tone={p.risk} />
                           <span>
                             <b>
                               {p.name}, {p.age}
@@ -131,7 +130,7 @@ export default function CameraView() {
                           {m != null ? <TurnChip minutes={m} /> : null}
                         </div>
                         <div className="vg-roomlist__watch">
-                          {p.watch
+                          {watchOf(p.id)
                             .filter((k) => k !== "rounding")
                             .map((k) => (
                               <KindTag key={k} kind={k} />

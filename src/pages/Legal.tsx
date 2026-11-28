@@ -25,8 +25,8 @@ const TERMS: Section[] = [
   {
     heading: { en: "2. Who uses it", az: "2. Kim istifadə edir" },
     body: {
-      en: "Hospitals that have signed an agreement with us, and the staff they give accounts to. Nurses see the wards they work on; administrators connect cameras, set up wards and manage access.",
-      az: "Bizimlə müqavilə bağlamış xəstəxanalar və onların hesab verdiyi işçilər. Tibb bacıları işlədikləri şöbələri görür; administratorlar kameraları qoşur, şöbələri qurur və girişi idarə edir.",
+      en: "Hospitals that have signed an agreement with us, and staff authorized to use the ward workstations. Nurses review their wards. Administrators connect cameras, set up wards and manage access.",
+      az: "Bizimlə müqavilə bağlamış xəstəxanalar və şöbə stansiyalarından istifadəyə icazəsi olan işçilər. Tibb bacıları işlədikləri şöbələri görür; administratorlar kameraları qoşur, şöbələri qurur və girişi idarə edir.",
     },
   },
   {
@@ -37,24 +37,24 @@ const TERMS: Section[] = [
     },
   },
   {
-    heading: { en: "4. Your account", az: "4. Hesabınız" },
+    heading: { en: "4. Ward workstations", az: "4. Şöbə stansiyaları" },
     body: {
-      en: "Keep your sign-in to yourself and sign out of shared screens. Every view of a camera, every change to a patient's watch list and every export is recorded in the hospital's audit log under your name.",
-      az: "Giriş məlumatlarınızı heç kimə verməyin və ortaq ekranlardan çıxış edin. Kameraya hər baxış, xəstənin izləmə siyahısındakı hər dəyişiklik və hər ixrac adınızla xəstəxananın audit jurnalına yazılır.",
+      en: "Use the workstation assigned by your hospital and follow its procedures for locking shared screens.",
+      az: "Xəstəxananın ayırdığı iş stansiyasından istifadə edin və ortaq ekranları kilidləmək qaydalarına əməl edin.",
     },
   },
   {
     heading: { en: "5. What you may not do", az: "5. Nə etmək olmaz" },
     body: {
-      en: `Do not look at a patient's camera without a care reason, copy or record what you see, share your account, or use ${BRAND} to watch staff or visitors.`,
-      az: `Qulluq səbəbi olmadan xəstənin kamerasına baxmayın, gördüyünüzü köçürməyin və ya yazmayın, hesabınızı paylaşmayın, ${BRAND}-dan işçiləri və ziyarətçiləri izləmək üçün istifadə etməyin.`,
+      en: `Do not look at a patient's camera without a care reason, copy or record what you see, or use ${BRAND} to watch staff or visitors.`,
+      az: `Qulluq səbəbi olmadan xəstənin kamerasına baxmayın, gördüyünüzü köçürməyin və ya yazmayın, ${BRAND}-dan işçiləri və ziyarətçiləri izləmək üçün istifadə etməyin.`,
     },
   },
   {
     heading: { en: "6. This demo", az: "6. Bu demo" },
     body: {
-      en: "The site you are using is a demonstration. Its hospital, patients, cameras and events are made up, new events are simulated, and accounts are kept only in your own browser.",
-      az: "İstifadə etdiyiniz sayt demonstrasiyadır. Burada göstərilən xəstəxana, xəstələr, kameralar və hadisələr uydurmadır, yeni hadisələr simulyasiyadır, hesablar isə yalnız brauzerinizdə saxlanılır.",
+      en: "The site you are using is a demonstration. Its hospital, patients, cameras and events are made up, new events are simulated, and staff-entered admissions are stored on the local ward server.",
+      az: "İstifadə etdiyiniz sayt demonstrasiyadır. Burada göstərilən xəstəxana, xəstələr, kameralar və hadisələr uydurmadır, yeni hadisələr simulyasiyadır, əlavə edilən xəstə qeydləri isə şöbənin yerli serverində saxlanılır.",
     },
   },
 ];
@@ -91,8 +91,8 @@ const PRIVACY: Section[] = [
   {
     heading: { en: "5. Cookies and storage", az: "5. Kukilər və yaddaş" },
     body: {
-      en: "Only what keeps you signed in and remembers your choices, such as the language and the ward you are watching. There are no advertising or tracking cookies.",
-      az: "Yalnız sizi sistemdə saxlayan və seçimlərinizi (dil, izlədiyiniz şöbə) xatırlayan məlumatlar. Reklam və izləmə kukiləri yoxdur.",
+      en: "The browser remembers the station’s preferences, including language and ward. There are no advertising or tracking cookies.",
+      az: "Brauzer stansiyanın seçimlərini, o cümlədən dili və şöbəni yadda saxlayır. Reklam və izləmə kukiləri yoxdur.",
     },
   },
 ];

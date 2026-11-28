@@ -6,7 +6,7 @@ import { Empty, Page, PageHead, Rise, Seg } from "@/components/console/kit";
 import CameraFeed from "@/components/cctv/CameraFeed";
 import PrivacySwitch from "@/components/palata/PrivacySwitch";
 import { LiveMark } from "@/components/palata/bits";
-import { CAMERAS, STATE_LABEL, bedsIn, patientOf, roomOf } from "@/data/ward";
+import { CAMERAS, STATE_LABEL, roomOf } from "@/data/ward";
 import { useLang } from "@/i18n";
 
 type Filter = "all" | "hot" | "rooms" | "corridors";
@@ -14,7 +14,7 @@ type Size = "l" | "m" | "s";
 
 /** The camera wall: every camera on the ward with what the model sees drawn on it. */
 export default function Live() {
-  const { events, wardId, live, simulate } = useWard();
+  const { events, wardId, live, simulate, bedsIn, patientOf } = useWard();
   const { t, tx } = useLang();
   const [filter, setFilter] = useState<Filter>("all");
   const [size, setSize] = useState<Size>("m");

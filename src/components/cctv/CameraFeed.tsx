@@ -13,9 +13,9 @@ import { pick, useLang } from "@/i18n";
  * ward switches it on), the bed and door zones drawn over it, the people the model sees, and
  * the camera's own heads-up text: its name, a running clock and its frame rate.
  *
- * The frames are still photographs standing in for video until the cameras are
- * connected; a slow drift, grain and the ticking clock make them read as live. The boxes
- * are drawn from the ward data and from whatever event is active on the camera.
+ * Until the cameras are connected, each room plays a short looping clip (a still in
+ * thumbnails), with grain and a ticking clock over it. The boxes are drawn from the ward
+ * data and from whatever event is active on the camera.
  */
 
 const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
@@ -118,11 +118,15 @@ export default function CameraFeed({
           </div>
         ) : (
           <>
-            <img className="cf__img" src={camera.feed} alt="" draggable={false} loading={size === "mini" ? "lazy" : "eager"} />
+            {camera.video && !still && size !== "mini" ? (
+              <video className="cf__img" src={camera.video} poster={camera.feed} autoPlay muted loop playsInline preload="auto" aria-hidden="true" />
+            ) : (
+              <img className="cf__img" src={camera.feed} alt="" draggable={false} loading={size === "mini" ? "lazy" : "eager"} />
+            )}
             <span className="cf__grain" aria-hidden="true" />
-            {zones && size !== "mini" ? (
+            {zones && size !== "mini" && !camera.annotated ? (
               <div className="cf__layer" aria-hidden="true">
-                {beds.map((b) => {
+                {beds.filter((b) => b.zone[2] > 0).map((b) => {
                   const p = patientOf(b.patientId);
                   const hot = evBed?.id === b.id;
                   const state = p ? ward.live[p.id]?.state : undefined;
@@ -191,7 +195,7 @@ export default function CameraFeed({
     `cf--${size}`,
     shown === "blur" ? "cf--blur" : "cf--clear",
     camera.status !== "online" ? `cf--${camera.status}` : "",
-    still ? "cf--still" : "",
+    still || (camera.video && size !== "mini") ? "cf--still" : "",
     className,
   ]
     .filter(Boolean)

@@ -142,7 +142,7 @@ export default function About() {
               <p>{t("Ten patients, ten cameras and a night shift, simulated end to end.", "On xəstə, on kamera və bir gecə növbəsi, başdan sona simulyasiya.")}</p>
             </div>
             <div className="ph-band__acts">
-              <Btn to="/login" label={t("Try the demo", "Demonu sınayın")} variant="lime" size="lg" />
+              <Btn to="/dashboard" label={t("Try the demo", "Demonu sınayın")} variant="lime" size="lg" />
             </div>
           </Rv>
         </div>

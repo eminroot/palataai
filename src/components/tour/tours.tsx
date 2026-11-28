@@ -23,9 +23,9 @@ import {
   Zap,
 } from "lucide-react";
 import { Arrow } from "@/components/lp/primitives";
-import { useAuth } from "@/contexts/AuthContext";
+import { useStation } from "@/contexts/StationContext";
 import { useWard } from "@/contexts/WardContext";
-import { PATIENTS, wardOf } from "@/data/ward";
+import { wardOf } from "@/data/ward";
 import { BRAND } from "@/lib/brand";
 import { pick } from "@/i18n";
 import { DESTINATIONS, SETTINGS, isLive } from "@/components/layout/nav";
@@ -43,164 +43,6 @@ const focusOnce = (el: HTMLButtonElement | null) => {
 };
 
 /* ============================================================
-   The landing splash — the animated welcome a first-time visitor sees.
-
-   The wordmark assembles letter by letter, one line says what the
-   product is, and three cards rise to say how — each with a small
-   drawing that moves once: cameras come online, the frame is read, the
-   alert goes out. Then the two choices. Entrance only; nothing loops.
-   ============================================================ */
-
-function LandingIntro({ next, skip, total }: IntroControls) {
-  const word = BRAND.split("");
-  const cards = [
-    {
-      icon: Cctv,
-      title: "Your cameras",
-      body: "The CCTV a ward already has, read over the hospital's own network.",
-      art: (
-        <>
-          {[44, 62, 52, 70, 58, 76, 88].map((h, i) => (
-            <motion.i
-              key={i}
-              className={"tsp__bar" + (i === 6 ? " is-hi" : "")}
-              initial={{ height: "8%" }}
-              animate={{ height: `${h}%` }}
-              transition={{ duration: 0.9, ease: EASE, delay: 1.55 + i * 0.05 }}
-            />
-          ))}
-        </>
-      ),
-    },
-    {
-      icon: ScanEye,
-      title: "Every bed watched",
-      body: "Falls, bed exits and patients lying still too long, seen as they happen.",
-      art: (
-        <div className="tsp__meter">
-          {[
-            [100, "#2fb38e"],
-            [72, "#6aa5e0"],
-            [38, "#e0c5b6"],
-          ].map(([w, c], i) => (
-            <span key={i}>
-              <motion.i
-                style={{ background: c as string }}
-                initial={{ width: "0%" }}
-                animate={{ width: `${w}%` }}
-                transition={{ duration: 1.1, ease: EASE, delay: 1.7 + i * 0.12 }}
-              />
-            </span>
-          ))}
-        </div>
-      ),
-    },
-    {
-      icon: BellRing,
-      lime: true,
-      title: "The right nurse, now",
-      body: "An alert in seconds, and the video never leaves the building.",
-      art: (
-        <div className="tsp__lines">
-          {[64, 92, 78].map((w, i) => (
-            <motion.i
-              key={i}
-              initial={{ width: "0%" }}
-              animate={{ width: `${w}%` }}
-              transition={{ duration: 0.7, ease: "easeOut", delay: 1.85 + i * 0.22 }}
-            />
-          ))}
-        </div>
-      ),
-    },
-  ];
-
-  return (
-    <div className="tsp">
-      <motion.span
-        className="tsp__eyebrow"
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: EASE, delay: 0.1 }}
-      >
-        <i />
-        Welcome, it's your first visit
-      </motion.span>
-
-      <h1 className="tsp__word" aria-label={BRAND}>
-        {word.map((ch, i) => (
-          <motion.span
-            key={i}
-            aria-hidden="true"
-            initial={{ opacity: 0, y: "55%", rotate: 8, filter: "blur(10px)" }}
-            animate={{ opacity: 1, y: "0%", rotate: 0, filter: "blur(0px)" }}
-            transition={{ duration: 0.8, ease: EASE, delay: 0.25 + i * 0.055 }}
-          >
-            {ch}
-          </motion.span>
-        ))}
-      </h1>
-
-      <motion.p
-        className="tsp__lead"
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: EASE, delay: 0.95 }}
-      >
-        Patient safety from the cameras a hospital already has: every bed watched, and the right nurse told in seconds.
-      </motion.p>
-
-      <div className="tsp__cards">
-        {cards.map((c, i) => (
-          <motion.div
-            key={c.title}
-            className="tsp__card"
-            initial={{ opacity: 0, y: 34, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.8, ease: EASE, delay: 1.25 + i * 0.12 }}
-          >
-            <div className="tsp__card-top">
-              <span className={"tsp__card-icon" + (c.lime ? " is-lime" : "")}>
-                <c.icon size={17} />
-              </span>
-              <span className="tsp__card-step">0{i + 1}</span>
-            </div>
-            <b>{c.title}</b>
-            <p>{c.body}</p>
-            <div className="tsp__card-art" aria-hidden="true">
-              {c.art}
-            </div>
-          </motion.div>
-        ))}
-      </div>
-
-      <motion.div
-        className="tsp__acts"
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: EASE, delay: 2.15 }}
-      >
-        <button className="tour-btn" style={{ height: 48, padding: "0 20px", fontSize: 15 }} onClick={next} ref={focusOnce}>
-          <span>Show me around</span>
-          <Arrow width={16} height={16} />
-        </button>
-        <button className="tsp__skip" onClick={skip}>
-          Skip, I'll explore myself
-        </button>
-      </motion.div>
-      <motion.p
-        className="tsp__hint"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.6, delay: 2.5 }}
-      >
-        {total} quick stops · about a minute · press Esc to leave
-      </motion.p>
-    </div>
-  );
-}
-
-/* ============================================================
    The console welcome — the first time someone signs in.
 
    A dark panel with the ward's beds drawn as three arcs (in bed, up or
@@ -215,8 +57,8 @@ const SHARES = [
 ] as const;
 
 function BedRing() {
-  const { events, live, wardId } = useWard();
-  const patients = PATIENTS.filter((p) => p.wardId === wardId);
+  const { events, live, wardId, patients: roster } = useWard();
+  const patients = roster.filter((p) => p.wardId === wardId);
   const need = new Set(events.filter((e) => e.status === "open" || e.status === "acknowledged").map((e) => e.patientId));
   const t = { rest: 0, up: 0, need: 0 };
   for (const p of patients) {
@@ -267,8 +109,7 @@ function BedRing() {
 }
 
 function ConsoleIntro({ next, skip, total }: IntroControls) {
-  const { user } = useAuth();
-  const name = user?.firstName || user?.email?.split("@")[0] || "there";
+  const { displayName } = useStation();
   const items = ["What needs someone right now", "Every camera on one wall", "Patients, turns and the ward plan", "Search, alerts and this tour"];
   return (
     <motion.div
@@ -290,7 +131,7 @@ function ConsoleIntro({ next, skip, total }: IntroControls) {
       </div>
       <div className="tsc__body">
         <motion.span className="tsc__hello" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}>
-          Welcome, {name}
+          Welcome, {displayName}
         </motion.span>
         <motion.h2
           className="tsc__title"
@@ -346,80 +187,6 @@ function ConsoleIntro({ next, skip, total }: IntroControls) {
 /* ============================================================
    The tours.
    ============================================================ */
-
-export const LANDING_TOUR: TourDef = {
-  id: "landing",
-  version: 3,
-  scope: (path) => path === "/",
-  steps: [
-    { id: "intro", title: "Welcome", body: null, intro: (c) => <LandingIntro {...c} /> },
-    {
-      id: "nav",
-      target: '[data-tour="lp-nav"]',
-      icon: Compass,
-      title: "Find your way",
-      body: "How it works, what the cameras watch for, the ward plan, hospitals and the FAQ. The bar follows you and turns dark over dark sections.",
-      radius: 24,
-    },
-    {
-      id: "cta",
-      target: '[data-tour="lp-cta"]',
-      icon: Rocket,
-      title: "Try it in a minute",
-      body: "Sign in as a demo nurse and answer a simulated alert on a sample ward. No sign-up needed.",
-      radius: 20,
-    },
-    {
-      id: "arc",
-      target: '[data-tour="lp-arc"]',
-      icon: Layers,
-      title: "What it watches for",
-      body: "Falls, bed exits, turns that are due, wandering and more. Each card opens how it works.",
-      radius: 24,
-    },
-    {
-      id: "cards",
-      target: '[data-tour="lp-cards"]',
-      icon: ShieldCheck,
-      title: "Switched on per patient",
-      body: "Each patient is watched only for what their care plan asks, so nurses hear only about what matters.",
-      radius: 28,
-    },
-    {
-      id: "how",
-      target: '[data-tour="lp-how"]',
-      icon: Workflow,
-      title: "Four steps",
-      body: "Connect the cameras, watch every bed, alert the nurse, close and record.",
-      radius: 24,
-    },
-    {
-      id: "map",
-      target: '[data-tour="lp-map"]',
-      icon: MapIcon,
-      title: "The ward plan",
-      body: "Every room in the state the console sees it. A room that needs someone pulses red; hover one for its patients.",
-      radius: 24,
-    },
-    {
-      id: "faq",
-      target: '[data-tour="lp-faq"]',
-      icon: MessagesSquare,
-      title: "Questions, answered",
-      body: "What nurses, families and hospital IT ask first.",
-      radius: 24,
-    },
-    {
-      id: "start",
-      target: '[data-tour="lp-nav-start"]',
-      icon: Rocket,
-      title: "Ready when you are",
-      body: "Open the demo from here. You can replay this tour any time from the link in the footer.",
-      radius: 14,
-      next: "Finish",
-    },
-  ],
-};
 
 export const APP_TOUR: TourDef = {
   id: "console",
@@ -480,7 +247,7 @@ export const APP_TOUR: TourDef = {
       target: '[data-tour="nav-map"]',
       icon: MapIcon,
       title: "The ward plan",
-      body: "Rooms where they really are, coloured by what they need. Click one for its camera and patients.",
+      body: "Select a room on the floor drawing to see its patients, alerts and camera.",
       placement: "right",
       pad: 4,
       radius: 14,

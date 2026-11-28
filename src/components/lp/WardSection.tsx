@@ -41,7 +41,7 @@ export default function WardSection() {
               </div>
             </div>
             <p className="lp-lead">{t("The whole ward on one screen.", "Bütün şöbə bir ekranda.")}</p>
-            <Btn to="/login" label={t("Open the demo ward", "Demo şöbəni açın")} />
+            <Btn to="/dashboard" label={t("Open the demo ward", "Demo şöbəni açın")} />
           </div>
         </Rv>
       </div>
